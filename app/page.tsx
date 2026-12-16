@@ -9,7 +9,6 @@ import {
   Sparkles,
   Image as ImageIcon,
   Check,
-  Aperture,
   Upload,
   CameraOff,
   Timer,
@@ -185,7 +184,6 @@ function drawFramePattern(
   }
 }
 
-// วาดรูปภาพแบบ cover (ไม่ยืดเบี้ยว) พร้อมรองรับฟิลเตอร์
 function drawImageCoverWithFilter(
   ctx: CanvasRenderingContext2D,
   img: HTMLImageElement,
@@ -216,7 +214,6 @@ function drawImageCoverWithFilter(
   ctx.roundRect(dx, dy, dWidth, dHeight, 12);
   ctx.clip();
 
-  // ใช้ ctx.filter ถ้าเบราว์เซอร์รองรับ
   if ("filter" in ctx) {
     ctx.filter = filterValue;
   }
@@ -375,7 +372,6 @@ export default function PhotoboothPage() {
     stream?.getTracks().forEach((track) => track.stop());
   };
 
-  // เรนเดอร์ Photo Strip ใหม่ทุกครั้งที่เปลี่ยนฟิลเตอร์ กรอบ ข้อความ หรือรูปถ่าย
   useEffect(() => {
     if (photos.length !== 3) return;
 
@@ -391,8 +387,8 @@ export default function PhotoboothPage() {
       const isPortrait = aspectMode === "portrait";
       const width = 600;
       const padding = 44;
-      const photoWidth = width - padding * 2; // 512px
-      const photoHeight = isPortrait ? 680 : 385; // แนวตั้ง 3:4 หรือ แนวนอน 4:3
+      const photoWidth = width - padding * 2;
+      const photoHeight = isPortrait ? 680 : 385;
       const gap = 24;
       const footerSpace = 190;
       const height = padding + (photoHeight + gap) * 3 - gap + footerSpace;
@@ -524,22 +520,43 @@ export default function PhotoboothPage() {
 
       <nav className="sticky top-0 z-30 w-full bg-[#f4f6fb]/85 backdrop-blur-md border-b border-slate-200/60">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shadow-indigo-600/20">
-              <Aperture className="w-5 h-5" />
+          <div className="flex items-center gap-3">
+            <div className="relative w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-sky-500 text-white flex items-center justify-center shadow-md shadow-indigo-600/15">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="w-5 h-5 animate-[spin_14s_linear_infinite]"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <path d="m12 2 3 6-5 1" />
+                <path d="m22 12-6 3-1-5" />
+                <path d="m12 22-3-6 5-1" />
+                <path d="m2 12 6-3 1 5" />
+              </svg>
+              <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 bg-sky-300 rounded-full border-2 border-indigo-600 animate-pulse" />
             </div>
             <div>
-              <span className="font-extrabold tracking-tight text-slate-800 text-lg">
-                Atelier<span className="text-indigo-600">Booth</span>
-              </span>
-              <span className="hidden sm:inline-block ml-2 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-indigo-100/70 text-indigo-700 rounded-md">
-                Pro Edition
+              <div className="flex items-center gap-1">
+                <span className="font-extrabold tracking-tight text-slate-800 text-lg leading-none">
+                  Atelier
+                  <span className="bg-gradient-to-r from-indigo-600 to-sky-500 bg-clip-text text-transparent">
+                    Booth
+                  </span>
+                </span>
+              </div>
+              <span className="text-[9px] font-bold uppercase tracking-widest text-slate-400">
+                Digital Photo Studio
               </span>
             </div>
           </div>
 
-          <span className="hidden md:inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 bg-white/75 border border-slate-200/70 px-3 py-1.5 rounded-full">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+          <span className="hidden md:inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 bg-white/75 border border-slate-200/70 px-3 py-1.5 rounded-full">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
             {aspectMode === "portrait" ? "Portrait 3:4" : "Landscape 4:3"}
           </span>
         </div>
@@ -567,7 +584,6 @@ export default function PhotoboothPage() {
                   </div>
 
                   <div className="flex items-center gap-1.5">
-                    {/* ปุ่มสลับแนวตั้ง / แนวนอน */}
                     <button
                       onClick={() =>
                         setAspectMode((prev) =>
@@ -624,7 +640,6 @@ export default function PhotoboothPage() {
                   </div>
                 </div>
 
-                {/* กล่องกล้องรองรับทั้งแนวตั้งและแนวนอน */}
                 <div className="flex justify-center">
                   <div
                     className={`relative bg-slate-900 rounded-2xl overflow-hidden transition-all duration-300 ${
