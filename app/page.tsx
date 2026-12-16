@@ -17,6 +17,7 @@ import {
   Share2,
   Grid,
   FlipHorizontal,
+  Smartphone,
 } from "lucide-react";
 
 const FILTERS = [
@@ -53,6 +54,7 @@ const FILTERS = [
 ];
 
 type PatternStyle = "plain" | "gingham" | "filmstrip" | "starlight" | "polka";
+type AspectRatioMode = "portrait" | "landscape";
 
 interface FrameOption {
   id: string;
@@ -127,7 +129,6 @@ const FRAMES: FrameOption[] = [
   },
 ];
 
-// สร้างลายพื้นหลังลวดลายลงบน Canvas
 function drawFramePattern(
   ctx: CanvasRenderingContext2D,
   frame: FrameOption,
@@ -162,7 +163,6 @@ function drawFramePattern(
     ctx.fillStyle = frame.patternColor;
     for (let y = 28; y < height; y += 54) {
       for (let x = 22; x < width; x += 54) {
-        // วาดรูปดาว 4 แฉก / ประกายไฟ
         ctx.beginPath();
         ctx.moveTo(x, y - 6);
         ctx.quadraticCurveTo(x, y, x + 6, y);
@@ -173,7 +173,6 @@ function drawFramePattern(
       }
     }
   } else if (frame.pattern === "filmstrip") {
-    // รูหนามเตยฟิล์มซ้ายและขวา
     ctx.fillStyle = frame.patternColor;
     const holeW = 16;
     const holeH = 24;
@@ -186,6 +185,45 @@ function drawFramePattern(
   }
 }
 
+// วาดรูปภาพแบบ cover (ไม่ยืดเบี้ยว) พร้อมรองรับฟิลเตอร์
+function drawImageCoverWithFilter(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  dx: number,
+  dy: number,
+  dWidth: number,
+  dHeight: number,
+  filterValue: string
+) {
+  const imgRatio = img.width / img.height;
+  const targetRatio = dWidth / dHeight;
+
+  let sx = 0;
+  let sy = 0;
+  let sWidth = img.width;
+  let sHeight = img.height;
+
+  if (imgRatio > targetRatio) {
+    sWidth = img.height * targetRatio;
+    sx = (img.width - sWidth) / 2;
+  } else if (imgRatio < targetRatio) {
+    sHeight = img.width / targetRatio;
+    sy = (img.height - sHeight) / 2;
+  }
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(dx, dy, dWidth, dHeight, 12);
+  ctx.clip();
+
+  // ใช้ ctx.filter ถ้าเบราว์เซอร์รองรับ
+  if ("filter" in ctx) {
+    ctx.filter = filterValue;
+  }
+  ctx.drawImage(img, sx, sy, sWidth, sHeight, dx, dy, dWidth, dHeight);
+  ctx.restore();
+}
+
 export default function PhotoboothPage() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -194,6 +232,7 @@ export default function PhotoboothPage() {
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [hasCamera, setHasCamera] = useState<boolean>(true);
   const [facingMode, setFacingMode] = useState<"user" | "environment">("user");
+  const [aspectMode, setAspectMode] = useState<AspectRatioMode>("portrait");
   const [isMirrored, setIsMirrored] = useState<boolean>(true);
   const [showGrid, setShowGrid] = useState<boolean>(false);
   const [timerSeconds, setTimerSeconds] = useState<3 | 5>(3);
@@ -207,20 +246,22 @@ export default function PhotoboothPage() {
   const [selectedFrame, setSelectedFrame] = useState<FrameOption>(FRAMES[1]);
   const [customCaption, setCustomCaption] = useState<string>("STUDIO ARCHIVE");
   const [finalImage, setFinalImage] = useState<string | null>(null);
+  const [isRendering, setIsRendering] = useState<boolean>(false);
 
   const startCamera = useCallback(async () => {
     if (stream) {
       stream.getTracks().forEach((track) => track.stop());
     }
     try {
-      const newStream = await navigator.mediaDevices.getUserMedia({
+      const constraints: MediaStreamConstraints = {
         video: {
           facingMode,
-          width: { ideal: 1280 },
-          height: { ideal: 960 },
+          width: { ideal: aspectMode === "portrait" ? 960 : 1280 },
+          height: { ideal: aspectMode === "portrait" ? 1280 : 960 },
         },
         audio: false,
-      });
+      };
+      const newStream = await navigator.mediaDevices.getUserMedia(constraints);
       setStream(newStream);
       setHasCamera(true);
       if (videoRef.current) {
@@ -229,7 +270,7 @@ export default function PhotoboothPage() {
     } catch {
       setHasCamera(false);
     }
-  }, [facingMode]);
+  }, [facingMode, aspectMode]);
 
   useEffect(() => {
     if (photos.length < 3) {
@@ -238,15 +279,34 @@ export default function PhotoboothPage() {
     return () => {
       stream?.getTracks().forEach((track) => track.stop());
     };
-  }, [facingMode, photos.length]);
+  }, [facingMode, aspectMode, photos.length]);
 
   const captureSingleShot = (): string | null => {
     const video = videoRef.current;
-    if (!video || !video.videoWidth) return null;
+    if (!video || !video.videoWidth || !video.videoHeight) return null;
+
+    const targetRatio = aspectMode === "portrait" ? 3 / 4 : 4 / 3;
+    const videoRatio = video.videoWidth / video.videoHeight;
+
+    let sx = 0;
+    let sy = 0;
+    let sWidth = video.videoWidth;
+    let sHeight = video.videoHeight;
+
+    if (videoRatio > targetRatio) {
+      sWidth = video.videoHeight * targetRatio;
+      sx = (video.videoWidth - sWidth) / 2;
+    } else if (videoRatio < targetRatio) {
+      sHeight = video.videoWidth / targetRatio;
+      sy = (video.videoHeight - sHeight) / 2;
+    }
+
+    const outWidth = aspectMode === "portrait" ? 780 : 1040;
+    const outHeight = aspectMode === "portrait" ? 1040 : 780;
 
     const tempCanvas = document.createElement("canvas");
-    tempCanvas.width = video.videoWidth;
-    tempCanvas.height = video.videoHeight;
+    tempCanvas.width = outWidth;
+    tempCanvas.height = outHeight;
     const ctx = tempCanvas.getContext("2d");
     if (!ctx) return null;
 
@@ -255,7 +315,7 @@ export default function PhotoboothPage() {
       ctx.scale(-1, 1);
     }
 
-    ctx.drawImage(video, 0, 0, tempCanvas.width, tempCanvas.height);
+    ctx.drawImage(video, sx, sy, sWidth, sHeight, 0, 0, outWidth, outHeight);
 
     setFlash(true);
     setTimeout(() => setFlash(false), 160);
@@ -315,50 +375,59 @@ export default function PhotoboothPage() {
     stream?.getTracks().forEach((track) => track.stop());
   };
 
+  // เรนเดอร์ Photo Strip ใหม่ทุกครั้งที่เปลี่ยนฟิลเตอร์ กรอบ ข้อความ หรือรูปถ่าย
   useEffect(() => {
     if (photos.length !== 3) return;
 
     let cancelled = false;
 
     const renderCanvas = async () => {
+      setIsRendering(true);
       const canvas = canvasRef.current;
       if (!canvas) return;
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
 
+      const isPortrait = aspectMode === "portrait";
       const width = 600;
       const padding = 44;
-      const photoWidth = width - padding * 2;
-      const photoHeight = 385;
+      const photoWidth = width - padding * 2; // 512px
+      const photoHeight = isPortrait ? 680 : 385; // แนวตั้ง 3:4 หรือ แนวนอน 4:3
       const gap = 24;
-      const height = 1550;
+      const footerSpace = 190;
+      const height = padding + (photoHeight + gap) * 3 - gap + footerSpace;
 
       canvas.width = width;
       canvas.height = height;
 
-      // 1. วาดพื้นหลังและลวดลายกรอบ
       drawFramePattern(ctx, selectedFrame, width, height);
 
-      // 2. วาดรูปถ่ายทั้ง 3 ช็อตพร้อมฟิลเตอร์
+      const loadedImgs = await Promise.all(
+        photos.map(
+          (src) =>
+            new Promise<HTMLImageElement>((resolve, reject) => {
+              const img = new Image();
+              img.onload = () => resolve(img);
+              img.onerror = reject;
+              img.src = src;
+            })
+        )
+      );
+
+      if (cancelled) return;
+
       for (let i = 0; i < 3; i++) {
-        const img = new Image();
-        img.src = photos[i];
-        await new Promise<void>((resolve) => {
-          img.onload = () => resolve();
-        });
-        if (cancelled) return;
-
         const yPos = padding + i * (photoHeight + gap);
+        drawImageCoverWithFilter(
+          ctx,
+          loadedImgs[i],
+          padding,
+          yPos,
+          photoWidth,
+          photoHeight,
+          selectedFilter.value
+        );
 
-        ctx.save();
-        ctx.beginPath();
-        ctx.roundRect(padding, yPos, photoWidth, photoHeight, 12);
-        ctx.clip();
-        ctx.filter = selectedFilter.value;
-        ctx.drawImage(img, padding, yPos, photoWidth, photoHeight);
-        ctx.restore();
-
-        // เส้นขอบบางๆ รอบรูปแต่ละใบให้ดูเนี้ยบขึ้น
         ctx.save();
         ctx.strokeStyle =
           selectedFrame.pattern === "filmstrip"
@@ -371,12 +440,12 @@ export default function PhotoboothPage() {
         ctx.restore();
       }
 
-      // 3. วาดข้อความตกแต่งด้านล่าง
+      const textBaseY = height - 125;
       ctx.strokeStyle = selectedFrame.accent;
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(width / 2 - 36, height - 155);
-      ctx.lineTo(width / 2 + 36, height - 155);
+      ctx.moveTo(width / 2 - 36, textBaseY - 22);
+      ctx.lineTo(width / 2 + 36, textBaseY - 22);
       ctx.stroke();
 
       ctx.fillStyle = selectedFrame.text;
@@ -384,7 +453,7 @@ export default function PhotoboothPage() {
       ctx.textAlign = "center";
       const displayCaption =
         (customCaption.trim() || "STUDIO ARCHIVE").toUpperCase();
-      ctx.fillText(displayCaption, width / 2, height - 108);
+      ctx.fillText(displayCaption, width / 2, textBaseY + 22);
 
       ctx.globalAlpha = 0.65;
       ctx.font = "500 15px monospace";
@@ -393,25 +462,29 @@ export default function PhotoboothPage() {
         month: "short",
         day: "2-digit",
       });
-      ctx.fillText(`${dateStr}  •  03 EXPOSURES`, width / 2, height - 72);
+      ctx.fillText(`${dateStr}  •  03 EXPOSURES`, width / 2, textBaseY + 56);
       ctx.globalAlpha = 1;
 
       if (!cancelled) {
         setFinalImage(canvas.toDataURL("image/png"));
+        setIsRendering(false);
       }
     };
 
-    renderCanvas().catch((err) => console.error(err));
+    renderCanvas().catch((err) => {
+      console.error(err);
+      if (!cancelled) setIsRendering(false);
+    });
 
     return () => {
       cancelled = true;
     };
-  }, [photos, selectedFilter, selectedFrame, customCaption]);
+  }, [photos, selectedFilter, selectedFrame, customCaption, aspectMode]);
 
   const downloadPhoto = () => {
     if (!finalImage) return;
     const link = document.createElement("a");
-    link.download = `photobooth-${Date.now()}.png`;
+    link.download = `photobooth-${aspectMode}-${Date.now()}.png`;
     link.href = finalImage;
     link.click();
   };
@@ -467,7 +540,7 @@ export default function PhotoboothPage() {
 
           <span className="hidden md:inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 bg-white/75 border border-slate-200/70 px-3 py-1.5 rounded-full">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-            Soft Studio Mode
+            {aspectMode === "portrait" ? "Portrait 3:4" : "Landscape 4:3"}
           </span>
         </div>
       </nav>
@@ -494,6 +567,25 @@ export default function PhotoboothPage() {
                   </div>
 
                   <div className="flex items-center gap-1.5">
+                    {/* ปุ่มสลับแนวตั้ง / แนวนอน */}
+                    <button
+                      onClick={() =>
+                        setAspectMode((prev) =>
+                          prev === "portrait" ? "landscape" : "portrait"
+                        )
+                      }
+                      disabled={isCapturing}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition"
+                      title="สลับสัดส่วนแนวตั้ง / แนวนอน"
+                    >
+                      <Smartphone
+                        className={`w-3.5 h-3.5 transition-transform ${
+                          aspectMode === "landscape" ? "rotate-90" : ""
+                        }`}
+                      />
+                      {aspectMode === "portrait" ? "แนวตั้ง" : "แนวนอน"}
+                    </button>
+
                     <button
                       onClick={() => setShowGrid((prev) => !prev)}
                       className={`p-2 rounded-lg text-xs font-semibold transition ${
@@ -532,74 +624,83 @@ export default function PhotoboothPage() {
                   </div>
                 </div>
 
-                <div className="relative w-full aspect-[4/3] bg-slate-900 rounded-2xl overflow-hidden">
-                  <video
-                    ref={videoRef}
-                    autoPlay
-                    playsInline
-                    muted
-                    style={{ filter: selectedFilter.value }}
-                    className={`w-full h-full object-cover transition-all duration-300 ${
-                      isMirrored ? "-scale-x-100" : ""
-                    } ${!hasCamera ? "hidden" : ""}`}
-                  />
+                {/* กล่องกล้องรองรับทั้งแนวตั้งและแนวนอน */}
+                <div className="flex justify-center">
+                  <div
+                    className={`relative bg-slate-900 rounded-2xl overflow-hidden transition-all duration-300 ${
+                      aspectMode === "portrait"
+                        ? "w-full max-w-[360px] aspect-[3/4]"
+                        : "w-full aspect-[4/3]"
+                    }`}
+                  >
+                    <video
+                      ref={videoRef}
+                      autoPlay
+                      playsInline
+                      muted
+                      style={{ filter: selectedFilter.value }}
+                      className={`w-full h-full object-cover transition-all duration-300 ${
+                        isMirrored ? "-scale-x-100" : ""
+                      } ${!hasCamera ? "hidden" : ""}`}
+                    />
 
-                  {showGrid && hasCamera && (
-                    <div className="pointer-events-none absolute inset-0 grid grid-cols-3 grid-rows-3">
-                      <div className="border-r border-b border-white/20" />
-                      <div className="border-r border-b border-white/20" />
-                      <div className="border-b border-white/20" />
-                      <div className="border-r border-b border-white/20" />
-                      <div className="border-r border-b border-white/20" />
-                      <div className="border-b border-white/20" />
-                      <div className="border-r border-white/20" />
-                      <div className="border-r border-white/20" />
-                      <div />
-                    </div>
-                  )}
-
-                  <div className="pointer-events-none absolute inset-4">
-                    <span className="absolute top-0 left-0 w-5 h-5 border-t-2 border-l-2 border-white/70 rounded-tl" />
-                    <span className="absolute top-0 right-0 w-5 h-5 border-t-2 border-r-2 border-white/70 rounded-tr" />
-                    <span className="absolute bottom-0 left-0 w-5 h-5 border-b-2 border-l-2 border-white/70 rounded-bl" />
-                    <span className="absolute bottom-0 right-0 w-5 h-5 border-b-2 border-r-2 border-white/70 rounded-br" />
-                  </div>
-
-                  {hasCamera && (
-                    <div className="absolute bottom-3 left-3 px-3 py-1 rounded-full bg-black/45 backdrop-blur-md text-white text-[11px] font-medium border border-white/10">
-                      Filter: {selectedFilter.name}
-                    </div>
-                  )}
-
-                  {!hasCamera && (
-                    <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-6 bg-gradient-to-b from-slate-800 to-slate-900 text-slate-100">
-                      <div className="w-14 h-14 rounded-2xl bg-indigo-500/15 border border-indigo-400/25 flex items-center justify-center mb-3">
-                        <CameraOff className="w-7 h-7 text-indigo-300" />
+                    {showGrid && hasCamera && (
+                      <div className="pointer-events-none absolute inset-0 grid grid-cols-3 grid-rows-3">
+                        <div className="border-r border-b border-white/20" />
+                        <div className="border-r border-b border-white/20" />
+                        <div className="border-b border-white/20" />
+                        <div className="border-r border-b border-white/20" />
+                        <div className="border-r border-b border-white/20" />
+                        <div className="border-b border-white/20" />
+                        <div className="border-r border-white/20" />
+                        <div className="border-r border-white/20" />
+                        <div />
                       </div>
-                      <h3 className="text-base font-bold">
-                        ไม่พบอุปกรณ์กล้องบนเบราว์เซอร์นี้
-                      </h3>
-                      <p className="text-xs text-slate-300/80 mt-1 max-w-sm leading-relaxed">
-                        เปิดลิงก์นี้บนมือถือเพื่อใช้งานกล้องจริง
-                        หรืออัปโหลดรูปจากเครื่องเพื่อทดสอบแต่งกรอบได้ทันที
-                      </p>
-                      <button
-                        onClick={() => fileInputRef.current?.click()}
-                        className="mt-4 inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-md transition"
-                      >
-                        <Upload className="w-4 h-4" />
-                        เลือกรูปภาพจากเครื่อง (1 - 3 รูป)
-                      </button>
-                    </div>
-                  )}
+                    )}
 
-                  {countdown !== null && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-slate-950/35 backdrop-blur-[2px]">
-                      <span className="text-8xl font-black text-white drop-shadow-2xl animate-ping">
-                        {countdown}
-                      </span>
+                    <div className="pointer-events-none absolute inset-4">
+                      <span className="absolute top-0 left-0 w-5 h-5 border-t-2 border-l-2 border-white/70 rounded-tl" />
+                      <span className="absolute top-0 right-0 w-5 h-5 border-t-2 border-r-2 border-white/70 rounded-tr" />
+                      <span className="absolute bottom-0 left-0 w-5 h-5 border-b-2 border-l-2 border-white/70 rounded-bl" />
+                      <span className="absolute bottom-0 right-0 w-5 h-5 border-b-2 border-r-2 border-white/70 rounded-br" />
                     </div>
-                  )}
+
+                    {hasCamera && (
+                      <div className="absolute bottom-3 left-3 px-3 py-1 rounded-full bg-black/45 backdrop-blur-md text-white text-[11px] font-medium border border-white/10">
+                        Filter: {selectedFilter.name}
+                      </div>
+                    )}
+
+                    {!hasCamera && (
+                      <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-6 bg-gradient-to-b from-slate-800 to-slate-900 text-slate-100">
+                        <div className="w-14 h-14 rounded-2xl bg-indigo-500/15 border border-indigo-400/25 flex items-center justify-center mb-3">
+                          <CameraOff className="w-7 h-7 text-indigo-300" />
+                        </div>
+                        <h3 className="text-base font-bold">
+                          ไม่พบอุปกรณ์กล้องบนเบราว์เซอร์นี้
+                        </h3>
+                        <p className="text-xs text-slate-300/80 mt-1 max-w-sm leading-relaxed">
+                          เปิดลิงก์นี้บนมือถือเพื่อใช้งานกล้องจริง
+                          หรืออัปโหลดรูปจากเครื่องเพื่อทดสอบแต่งกรอบได้ทันที
+                        </p>
+                        <button
+                          onClick={() => fileInputRef.current?.click()}
+                          className="mt-4 inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-md transition"
+                        >
+                          <Upload className="w-4 h-4" />
+                          เลือกรูปภาพจากเครื่อง (1 - 3 รูป)
+                        </button>
+                      </div>
+                    )}
+
+                    {countdown !== null && (
+                      <div className="absolute inset-0 flex items-center justify-center bg-slate-950/35 backdrop-blur-[2px]">
+                        <span className="text-8xl font-black text-white drop-shadow-2xl animate-ping">
+                          {countdown}
+                        </span>
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 <div className="mt-4 pt-3 border-t border-slate-100">
@@ -643,7 +744,11 @@ export default function PhotoboothPage() {
                   {[0, 1, 2].map((slot) => (
                     <div
                       key={slot}
-                      className="aspect-[4/3] lg:h-28 lg:aspect-auto rounded-2xl bg-slate-100/70 border border-dashed border-slate-200 overflow-hidden flex items-center justify-center relative"
+                      className={`rounded-2xl bg-slate-100/70 border border-dashed border-slate-200 overflow-hidden flex items-center justify-center relative ${
+                        aspectMode === "portrait"
+                          ? "aspect-[3/4] lg:h-32 lg:w-24 lg:mx-auto"
+                          : "aspect-[4/3] lg:h-28 lg:aspect-auto"
+                      }`}
                     >
                       {photos[slot] ? (
                         <img
@@ -719,13 +824,16 @@ export default function PhotoboothPage() {
                   Final Print Preview
                 </span>
                 <span className="text-[11px] font-semibold text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full">
-                  600 × 1550 px
+                  {isRendering ? "Updating..." : selectedFilter.name}
                 </span>
               </div>
 
               <canvas ref={canvasRef} className="hidden" />
               {finalImage && (
-                <div className="p-3 bg-slate-100/90 rounded-2xl border border-slate-200/70 transition-transform duration-300 hover:scale-[1.02]">
+                <div
+                  key={`${selectedFilter.name}-${selectedFrame.id}-${customCaption}`}
+                  className="p-3 bg-slate-100/90 rounded-2xl border border-slate-200/70 transition-transform duration-300 hover:scale-[1.02]"
+                >
                   <img
                     src={finalImage}
                     alt="Photobooth Result"
