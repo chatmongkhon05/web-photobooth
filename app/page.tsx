@@ -52,66 +52,139 @@ const FILTERS = [
   },
 ];
 
-type FrameOption =
-  | {
-      name: string;
-      tag: string;
-      type: "color";
-      bg: string;
-      text: string;
-      accent: string;
-      src?: never;
-    }
-  | {
-      name: string;
-      tag: string;
-      type: "image";
-      src: string;
-      bg?: string;
-      text?: string;
-      accent?: string;
-    };
+type PatternStyle = "plain" | "gingham" | "filmstrip" | "starlight" | "polka";
+
+interface FrameOption {
+  id: string;
+  name: string;
+  tag: string;
+  bg: string;
+  pattern: PatternStyle;
+  patternColor: string;
+  text: string;
+  accent: string;
+  swatchClass: string;
+}
 
 const FRAMES: FrameOption[] = [
   {
+    id: "pure-white",
     name: "Pure White",
     tag: "Minimal",
-    type: "color",
     bg: "#ffffff",
+    pattern: "plain",
+    patternColor: "transparent",
     text: "#0f172a",
     accent: "#4f46e5",
+    swatchClass: "bg-white border-slate-200",
   },
   {
-    name: "Obsidian Dark",
-    tag: "Editorial",
-    type: "color",
-    bg: "#0f172a",
-    text: "#f8fafc",
-    accent: "#818cf8",
-  },
-  {
-    name: "Indigo Studio",
+    id: "starlight-indigo",
+    name: "Starlight Indigo",
     tag: "Signature",
-    type: "color",
     bg: "#eef2ff",
+    pattern: "starlight",
+    patternColor: "rgba(79, 70, 229, 0.16)",
     text: "#1e1b4b",
     accent: "#4f46e5",
+    swatchClass:
+      "bg-indigo-100 bg-[radial-gradient(#4f46e5_1.2px,transparent_1.2px)] [background-size:8px_8px]",
   },
   {
-    name: "Cute Theme",
-    tag: "Graphic",
-    type: "image",
-    src: "/frames/frame-cute.png",
+    id: "picnic-gingham",
+    name: "Sky Gingham",
+    tag: "Pattern",
+    bg: "#f0f9ff",
+    pattern: "gingham",
+    patternColor: "rgba(14, 165, 233, 0.14)",
+    text: "#0c4a6e",
+    accent: "#0284c7",
+    swatchClass:
+      "bg-sky-50 bg-[linear-gradient(45deg,rgba(2,132,199,0.18)_25%,transparent_25%,transparent_75%,rgba(2,132,199,0.18)_75%),linear-gradient(-45deg,rgba(2,132,199,0.18)_25%,transparent_25%,transparent_75%,rgba(2,132,199,0.18)_75%)] [background-size:10px_10px]",
+  },
+  {
+    id: "cinema-film",
+    name: "Cinema Film",
+    tag: "Retro Strip",
+    bg: "#111827",
+    pattern: "filmstrip",
+    patternColor: "rgba(255, 255, 255, 0.14)",
+    text: "#f9fafb",
+    accent: "#818cf8",
+    swatchClass: "bg-slate-900 border-x-4 border-dashed border-slate-400",
+  },
+  {
+    id: "berry-polka",
+    name: "Berry Polka",
+    tag: "Cute",
     bg: "#fdf2f8",
-  },
-  {
-    name: "Retro Film",
-    tag: "Graphic",
-    type: "image",
-    src: "/frames/frame-retro.png",
-    bg: "#1e293b",
+    pattern: "polka",
+    patternColor: "rgba(236, 72, 153, 0.18)",
+    text: "#831843",
+    accent: "#db2777",
+    swatchClass:
+      "bg-pink-50 bg-[radial-gradient(#ec4899_1.5px,transparent_1.5px)] [background-size:9px_9px]",
   },
 ];
+
+// สร้างลายพื้นหลังลวดลายลงบน Canvas
+function drawFramePattern(
+  ctx: CanvasRenderingContext2D,
+  frame: FrameOption,
+  width: number,
+  height: number
+) {
+  ctx.fillStyle = frame.bg;
+  ctx.fillRect(0, 0, width, height);
+
+  if (frame.pattern === "gingham") {
+    const size = 30;
+    ctx.fillStyle = frame.patternColor;
+    for (let x = 0; x < width; x += size) {
+      for (let y = 0; y < height; y += size) {
+        if ((Math.floor(x / size) + Math.floor(y / size)) % 2 === 0) {
+          ctx.fillRect(x, y, size, size);
+        }
+      }
+    }
+  } else if (frame.pattern === "polka") {
+    const step = 36;
+    ctx.fillStyle = frame.patternColor;
+    for (let y = 18; y < height; y += step) {
+      const offsetX = (Math.floor(y / step) % 2) * (step / 2);
+      for (let x = 18 + offsetX; x < width; x += step) {
+        ctx.beginPath();
+        ctx.arc(x, y, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  } else if (frame.pattern === "starlight") {
+    ctx.fillStyle = frame.patternColor;
+    for (let y = 28; y < height; y += 54) {
+      for (let x = 22; x < width; x += 54) {
+        // วาดรูปดาว 4 แฉก / ประกายไฟ
+        ctx.beginPath();
+        ctx.moveTo(x, y - 6);
+        ctx.quadraticCurveTo(x, y, x + 6, y);
+        ctx.quadraticCurveTo(x, y, x, y + 6);
+        ctx.quadraticCurveTo(x, y, x - 6, y);
+        ctx.quadraticCurveTo(x, y, x, y - 6);
+        ctx.fill();
+      }
+    }
+  } else if (frame.pattern === "filmstrip") {
+    // รูหนามเตยฟิล์มซ้ายและขวา
+    ctx.fillStyle = frame.patternColor;
+    const holeW = 16;
+    const holeH = 24;
+    for (let y = 24; y < height - 24; y += 44) {
+      ctx.beginPath();
+      ctx.roundRect(10, y, holeW, holeH, 4);
+      ctx.roundRect(width - 10 - holeW, y, holeW, holeH, 4);
+      ctx.fill();
+    }
+  }
+}
 
 export default function PhotoboothPage() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -131,7 +204,7 @@ export default function PhotoboothPage() {
   const [flash, setFlash] = useState(false);
 
   const [selectedFilter, setSelectedFilter] = useState(FILTERS[0]);
-  const [selectedFrame, setSelectedFrame] = useState<FrameOption>(FRAMES[0]);
+  const [selectedFrame, setSelectedFrame] = useState<FrameOption>(FRAMES[1]);
   const [customCaption, setCustomCaption] = useState<string>("STUDIO ARCHIVE");
   const [finalImage, setFinalImage] = useState<string | null>(null);
 
@@ -254,22 +327,19 @@ export default function PhotoboothPage() {
       if (!ctx) return;
 
       const width = 600;
-      const padding = 40;
-      const photoWidth = 520;
-      const photoHeight = 390;
-      const gap = 25;
+      const padding = 44;
+      const photoWidth = width - padding * 2;
+      const photoHeight = 385;
+      const gap = 24;
       const height = 1550;
 
       canvas.width = width;
       canvas.height = height;
 
-      if (selectedFrame.type === "color" && selectedFrame.bg) {
-        ctx.fillStyle = selectedFrame.bg;
-        ctx.fillRect(0, 0, width, height);
-      } else {
-        ctx.clearRect(0, 0, width, height);
-      }
+      // 1. วาดพื้นหลังและลวดลายกรอบ
+      drawFramePattern(ctx, selectedFrame, width, height);
 
+      // 2. วาดรูปถ่ายทั้ง 3 ช็อตพร้อมฟิลเตอร์
       for (let i = 0; i < 3; i++) {
         const img = new Image();
         img.src = photos[i];
@@ -281,46 +351,50 @@ export default function PhotoboothPage() {
         const yPos = padding + i * (photoHeight + gap);
 
         ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(padding, yPos, photoWidth, photoHeight, 12);
+        ctx.clip();
         ctx.filter = selectedFilter.value;
         ctx.drawImage(img, padding, yPos, photoWidth, photoHeight);
         ctx.restore();
-      }
 
-      if (selectedFrame.type === "image" && selectedFrame.src) {
-        const frameImg = new Image();
-        frameImg.src = selectedFrame.src;
-        await new Promise<void>((resolve, reject) => {
-          frameImg.onload = () => resolve();
-          frameImg.onerror = () =>
-            reject(new Error(`โหลดกรอบไม่สำเร็จ: ${selectedFrame.src}`));
-        });
-        if (cancelled) return;
-        ctx.drawImage(frameImg, 0, 0, width, height);
-      } else if (selectedFrame.type === "color") {
-        ctx.strokeStyle = selectedFrame.accent || "#4f46e5";
+        // เส้นขอบบางๆ รอบรูปแต่ละใบให้ดูเนี้ยบขึ้น
+        ctx.save();
+        ctx.strokeStyle =
+          selectedFrame.pattern === "filmstrip"
+            ? "rgba(255,255,255,0.22)"
+            : "rgba(15,23,42,0.08)";
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.moveTo(width / 2 - 36, height - 155);
-        ctx.lineTo(width / 2 + 36, height - 155);
+        ctx.roundRect(padding, yPos, photoWidth, photoHeight, 12);
         ctx.stroke();
-
-        ctx.fillStyle = selectedFrame.text || "#0f172a";
-        ctx.font = "800 26px sans-serif";
-        ctx.textAlign = "center";
-        const displayCaption =
-          (customCaption.trim() || "STUDIO ARCHIVE").toUpperCase();
-        ctx.fillText(displayCaption, width / 2, height - 108);
-
-        ctx.globalAlpha = 0.6;
-        ctx.font = "500 15px monospace";
-        const dateStr = new Date().toLocaleDateString("en-US", {
-          year: "numeric",
-          month: "short",
-          day: "2-digit",
-        });
-        ctx.fillText(`${dateStr}  •  03 EXPOSURES`, width / 2, height - 72);
-        ctx.globalAlpha = 1;
+        ctx.restore();
       }
+
+      // 3. วาดข้อความตกแต่งด้านล่าง
+      ctx.strokeStyle = selectedFrame.accent;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(width / 2 - 36, height - 155);
+      ctx.lineTo(width / 2 + 36, height - 155);
+      ctx.stroke();
+
+      ctx.fillStyle = selectedFrame.text;
+      ctx.font = "800 26px sans-serif";
+      ctx.textAlign = "center";
+      const displayCaption =
+        (customCaption.trim() || "STUDIO ARCHIVE").toUpperCase();
+      ctx.fillText(displayCaption, width / 2, height - 108);
+
+      ctx.globalAlpha = 0.65;
+      ctx.font = "500 15px monospace";
+      const dateStr = new Date().toLocaleDateString("en-US", {
+        year: "numeric",
+        month: "short",
+        day: "2-digit",
+      });
+      ctx.fillText(`${dateStr}  •  03 EXPOSURES`, width / 2, height - 72);
+      ctx.globalAlpha = 1;
 
       if (!cancelled) {
         setFinalImage(canvas.toDataURL("image/png"));
@@ -375,7 +449,6 @@ export default function PhotoboothPage() {
         <div className="fixed inset-0 bg-white z-50 pointer-events-none" />
       )}
 
-      {/* แถบด้านบนนุ่มสบายตา */}
       <nav className="sticky top-0 z-30 w-full bg-[#f4f6fb]/85 backdrop-blur-md border-b border-slate-200/60">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -698,10 +771,10 @@ export default function PhotoboothPage() {
                 </h2>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                   {FRAMES.map((frame) => {
-                    const isActive = selectedFrame.name === frame.name;
+                    const isActive = selectedFrame.id === frame.id;
                     return (
                       <button
-                        key={frame.name}
+                        key={frame.id}
                         onClick={() => setSelectedFrame(frame)}
                         className={`relative flex items-center gap-3 p-3 rounded-2xl border text-left transition ${
                           isActive
@@ -709,18 +782,9 @@ export default function PhotoboothPage() {
                             : "border-slate-200 bg-white hover:border-indigo-300"
                         }`}
                       >
-                        {frame.type === "image" && frame.src ? (
-                          <img
-                            src={frame.src}
-                            alt={frame.name}
-                            className="w-9 h-12 object-cover rounded-lg border border-slate-200 shrink-0 bg-slate-100"
-                          />
-                        ) : (
-                          <span
-                            className="w-9 h-12 rounded-lg border border-slate-300 shrink-0 shadow-inner"
-                            style={{ backgroundColor: frame.bg }}
-                          />
-                        )}
+                        <span
+                          className={`w-9 h-12 rounded-lg border shrink-0 shadow-inner ${frame.swatchClass}`}
+                        />
                         <div className="min-w-0 flex-1">
                           <p className="text-xs font-bold text-slate-800 truncate">
                             {frame.name}
@@ -740,22 +804,20 @@ export default function PhotoboothPage() {
                 </div>
               </div>
 
-              {selectedFrame.type === "color" && (
-                <div>
-                  <label className="text-sm font-bold text-slate-800 flex items-center gap-2 mb-2">
-                    <Type className="w-4 h-4 text-indigo-600" />
-                    3. ข้อความบนแถบกรอบรูป
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={24}
-                    value={customCaption}
-                    onChange={(e) => setCustomCaption(e.target.value)}
-                    placeholder="พิมพ์ข้อความ เช่น STUDIO ARCHIVE"
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-800 focus:outline-none focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/15"
-                  />
-                </div>
-              )}
+              <div>
+                <label className="text-sm font-bold text-slate-800 flex items-center gap-2 mb-2">
+                  <Type className="w-4 h-4 text-indigo-600" />
+                  3. ข้อความบนแถบกรอบรูป
+                </label>
+                <input
+                  type="text"
+                  maxLength={24}
+                  value={customCaption}
+                  onChange={(e) => setCustomCaption(e.target.value)}
+                  placeholder="พิมพ์ข้อความ เช่น STUDIO ARCHIVE"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-800 focus:outline-none focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/15"
+                />
+              </div>
 
               <div className="flex flex-col sm:flex-row gap-3 pt-4 border-t border-slate-100">
                 <button
