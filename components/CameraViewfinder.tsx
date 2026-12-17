@@ -72,17 +72,17 @@ export function CameraViewfinder({
   return (
     <div className="lg:col-span-8 flex flex-col">
       <div
-        className={`rounded-[2rem] p-3.5 sm:p-5 border transition-all duration-300 ${
+        className={`rounded-2xl sm:rounded-[2rem] p-3 sm:p-5 border transition-all duration-300 ${
           fillLight
             ? "bg-amber-50/95 border-amber-200 shadow-[0_0_60px_rgba(253,230,138,0.85)]"
             : "bg-[#fcfdfd] border-slate-200/80 shadow-lg shadow-slate-900/[0.04]"
         }`}
       >
         {/* Layout Selector */}
-        <div className="flex items-center gap-2 pb-3 mb-3 border-b border-slate-100 overflow-x-auto no-scrollbar">
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400 shrink-0 pr-1">
+        <div className="flex items-center gap-1.5 sm:gap-2 pb-2.5 sm:pb-3 mb-2.5 sm:mb-3 border-b border-slate-100 overflow-x-auto no-scrollbar">
+          <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-slate-400 shrink-0 pr-1">
             <LayoutGrid className="w-3.5 h-3.5" />
-            Layout
+            <span className="hidden sm:inline">Layout</span>
           </span>
           {LAYOUTS.map((layout) => {
             const active = layout.id === activeLayout.id;
@@ -114,10 +114,10 @@ export function CameraViewfinder({
         </div>
 
         {/* Status & Camera Controls */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-3.5 px-1">
-          <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 sm:pb-3.5 px-0.5 sm:px-1">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <span
-              className={`w-2.5 h-2.5 rounded-full ${
+              className={`w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full ${
                 isCapturing
                   ? "bg-rose-500 animate-ping"
                   : hasCamera
@@ -125,16 +125,16 @@ export function CameraViewfinder({
                   : "bg-amber-400"
               }`}
             />
-            <span className="text-xs font-bold tracking-wider text-slate-500 uppercase">
+            <span className="text-[11px] sm:text-xs font-bold tracking-wider text-slate-500 uppercase">
               {isCapturing
-                ? "Recording Session"
+                ? "Recording"
                 : retakeSlot !== null
-                ? `Retake Mode • Shot 0${retakeSlot + 1}`
-                : "Live Viewfinder"}
+                ? `Retake • 0${retakeSlot + 1}`
+                : "Live"}
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5 flex-wrap">
+          <div className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar">
             <button
               type="button"
               onClick={onToggleAspectMode}
@@ -228,9 +228,9 @@ export function CameraViewfinder({
           <div
             className={`relative bg-slate-900 rounded-2xl overflow-hidden transition-all duration-300 ${
               aspectMode === "portrait"
-                ? "w-full max-w-[360px] aspect-[3/4]"
-                : "w-full aspect-[4/3]"
-            } ${fillLight ? "ring-8 ring-amber-100" : ""}`}
+                ? "w-full max-w-[260px] sm:max-w-[360px] aspect-[3/4]"
+                : "w-full max-h-[42dvh] sm:max-h-none aspect-[4/3]"
+            } ${fillLight ? "ring-6 sm:ring-8 ring-amber-100" : ""}`}
           >
             <div
               className="w-full h-full transition-transform duration-200"
@@ -307,7 +307,7 @@ export function CameraViewfinder({
 
             {countdown !== null && (
               <div className="absolute inset-0 flex items-center justify-center bg-slate-950/35 backdrop-blur-[2px]">
-                <span className="text-8xl font-black text-white drop-shadow-2xl animate-ping">
+                <span className="text-7xl sm:text-8xl font-black text-white drop-shadow-2xl animate-ping">
                   {countdown}
                 </span>
               </div>
@@ -316,7 +316,7 @@ export function CameraViewfinder({
         </div>
 
         {/* Live Filter Bar */}
-        <div className="mt-4 pt-3 border-t border-slate-100">
+        <div className="mt-3 sm:mt-4 pt-2.5 sm:pt-3 border-t border-slate-100">
           <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
             {FILTERS.map((filter) => {
               const active = selectedFilter.id === filter.id;

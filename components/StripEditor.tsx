@@ -17,6 +17,8 @@ import {
   Image as ImageIcon,
   Layers,
   LayoutGrid,
+  Maximize2,
+  Minimize2,
   Minus,
   Move,
   PenTool,
@@ -198,6 +200,7 @@ export function StripEditor({
 
   const [copied, setCopied] = useState<boolean>(false);
   const [savedNotice, setSavedNotice] = useState<boolean>(false);
+  const [isPreviewExpanded, setIsPreviewExpanded] = useState<boolean>(false);
 
   const geometry = useMemo(
     () => getLayoutGeometry(activeLayout.id, aspectMode),
@@ -243,7 +246,7 @@ export function StripEditor({
     const observer = new ResizeObserver(updateWidth);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [baseImage, activeLayout.id]);
+  }, [baseImage, activeLayout.id, isPreviewExpanded]);
 
   // Photos to display (either still shots or active motion frame)
   const displayPhotos = useMemo(() => {
@@ -589,15 +592,15 @@ export function StripEditor({
     adjustments.grain === DEFAULT_ADJUSTMENTS.grain;
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-      {/* Left: Interactive Print Preview */}
-      <div className="lg:col-span-5 lg:sticky lg:top-24 flex flex-col items-center bg-[#fcfdfd] p-6 sm:p-8 rounded-[2rem] border border-slate-200/80 shadow-lg shadow-slate-900/[0.04]">
-        <div className="w-full flex items-center justify-between gap-2 mb-4">
-          <span className="text-xs font-bold uppercase tracking-widest text-slate-400">
-            Final Print Preview
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-8 items-start">
+      {/* Left: Interactive Print Preview (sticky compact bar on mobile, expandable for stickers/draw) */}
+      <div className="lg:col-span-5 sticky top-14 sm:top-16 lg:top-24 z-20 flex flex-col items-center bg-[#fcfdfd]/95 lg:bg-[#fcfdfd] backdrop-blur-md p-3.5 sm:p-6 lg:p-8 rounded-2xl sm:rounded-[2rem] border border-slate-200/80 shadow-lg shadow-slate-900/[0.05]">
+        <div className="w-full flex items-center justify-between gap-2 mb-2.5 sm:mb-4">
+          <span className="text-[11px] sm:text-xs font-bold uppercase tracking-widest text-slate-400">
+            Preview
           </span>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             {hasMotionFrames && (
               <button
                 type="button"
@@ -617,7 +620,7 @@ export function StripEditor({
                 ) : (
                   <>
                     <Play className="w-2.5 h-2.5 fill-current" />
-                    Live Motion
+                    Live
                   </>
                 )}
               </button>
@@ -627,6 +630,24 @@ export function StripEditor({
                 ? "Updating..."
                 : selectedFilter.name}
             </span>
+            <button
+              type="button"
+              onClick={() => setIsPreviewExpanded((prev) => !prev)}
+              className="lg:hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition"
+              title={isPreviewExpanded ? "ย่อพรีวิว" : "ขยายพรีวิว"}
+            >
+              {isPreviewExpanded ? (
+                <>
+                  <Minimize2 className="w-3 h-3" />
+                  ย่อ
+                </>
+              ) : (
+                <>
+                  <Maximize2 className="w-3 h-3" />
+                  ขยาย
+                </>
+              )}
+            </button>
           </div>
         </div>
 
@@ -635,21 +656,26 @@ export function StripEditor({
 
         {baseImage && (
           <div
-            className="p-3 bg-slate-100/90 rounded-2xl border border-slate-200/70"
+            className="p-2 sm:p-3 bg-slate-100/90 rounded-2xl border border-slate-200/70 max-w-full flex justify-center"
             onClick={() => setSelectedStickerId(null)}
           >
             <div
               ref={previewBoxRef}
               onPointerDown={startDrawing}
-              className={`relative select-none touch-none ${maxPreviewWidthClass} w-full rounded-xl overflow-hidden shadow-lg ${
-                decorTab === "draw" ? "cursor-crosshair" : ""
-              }`}
+              style={{
+                aspectRatio: `${geometry.canvasWidth} / ${geometry.canvasHeight}`,
+              }}
+              className={`relative select-none touch-none rounded-xl overflow-hidden shadow-lg ${
+                isPreviewExpanded
+                  ? `w-full ${maxPreviewWidthClass}`
+                  : `h-[28dvh] sm:h-[34dvh] w-auto lg:h-auto lg:w-full ${maxPreviewWidthClass}`
+              } ${decorTab === "draw" ? "cursor-crosshair" : ""}`}
             >
               <img
                 src={baseImage}
                 alt="Photobooth Result"
                 draggable={false}
-                className="w-full h-auto block"
+                className="w-full h-full object-contain block"
               />
 
               {/* Live SVG stroke preview while actively drawing */}
@@ -720,7 +746,7 @@ export function StripEditor({
           </div>
         )}
 
-        <p className="text-[11px] text-slate-400 mt-3 text-center">
+        <p className="hidden sm:block text-[11px] text-slate-400 mt-3 text-center">
           {decorTab === "draw"
             ? "โหมดปากกา: ลากนิ้วหรือเมาส์บนภาพเพื่อวาดลายเส้น"
             : stickers.length > 0
@@ -730,7 +756,7 @@ export function StripEditor({
       </div>
 
       {/* Right: Studio Controls */}
-      <div className="lg:col-span-7 flex flex-col gap-6 bg-[#fcfdfd] p-6 sm:p-8 rounded-[2rem] border border-slate-200/80 shadow-lg shadow-slate-900/[0.04]">
+      <div className="lg:col-span-7 flex flex-col gap-5 sm:gap-6 bg-[#fcfdfd] p-4 sm:p-8 rounded-2xl sm:rounded-[2rem] border border-slate-200/80 shadow-lg shadow-slate-900/[0.04]">
         {/* 0. Layout, Retake & Pan/Crop */}
         <div>
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -1241,6 +1267,7 @@ export function StripEditor({
                 onClick={() => {
                   setDecorTab("draw");
                   setSelectedStickerId(null);
+                  setIsPreviewExpanded(true);
                 }}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
                   decorTab === "draw"
@@ -1521,6 +1548,46 @@ export function StripEditor({
               ถ่ายใหม่ทั้งหมด
             </button>
           </div>
+        </div>
+      </div>
+
+      {/* Mobile Sticky Bottom Export Bar */}
+      <div className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[#fcfdfd]/95 backdrop-blur-md border-t border-slate-200/80 px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(15,23,42,0.08)]">
+        <div className="max-w-lg mx-auto flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => handleDownload("png")}
+            className="flex-1 min-h-11 flex items-center justify-center gap-2 bg-indigo-600 active:scale-[0.98] text-white font-bold px-4 rounded-xl shadow-md shadow-indigo-600/20 text-sm transition"
+          >
+            <Download className="w-4 h-4" />
+            ดาวน์โหลด (.PNG)
+          </button>
+
+          <button
+            type="button"
+            onClick={handleShare}
+            className="min-h-11 min-w-11 px-3 rounded-xl border border-slate-200 bg-white text-slate-700 flex items-center justify-center active:scale-95 transition"
+            title="แชร์รูป"
+          >
+            <Share2 className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={handleSaveHistory}
+            className={`min-h-11 min-w-11 px-3 rounded-xl border flex items-center justify-center active:scale-95 transition ${
+              savedNotice
+                ? "border-emerald-300 bg-emerald-50 text-emerald-700"
+                : "border-slate-200 bg-white text-slate-700"
+            }`}
+            title="เก็บเข้าคลังภาพ"
+          >
+            {savedNotice ? (
+              <Check className="w-4 h-4" />
+            ) : (
+              <BookmarkPlus className="w-4 h-4" />
+            )}
+          </button>
         </div>
       </div>
     </div>

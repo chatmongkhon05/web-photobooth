@@ -27,9 +27,9 @@ export function Navbar({
 }: NavbarProps) {
   return (
     <nav className="sticky top-0 z-30 w-full bg-[#f4f6fb]/85 backdrop-blur-md border-b border-slate-200/60">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="relative w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-sky-500 text-white flex items-center justify-center shadow-md shadow-indigo-600/15">
+      <div className="max-w-6xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-3">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          <div className="relative w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-sky-500 text-white flex items-center justify-center shadow-md shadow-indigo-600/15 shrink-0">
             <svg
               xmlns="http://www.w3.org/2000/svg"
               viewBox="0 0 24 24"
@@ -38,7 +38,7 @@ export function Navbar({
               strokeWidth="2.2"
               strokeLinecap="round"
               strokeLinejoin="round"
-              className="w-5 h-5 animate-[spin_14s_linear_infinite]"
+              className="w-4 h-4 sm:w-5 sm:h-5 animate-[spin_14s_linear_infinite]"
             >
               <circle cx="12" cy="12" r="10" />
               <path d="m12 2 3 6-5 1" />
@@ -46,28 +46,28 @@ export function Navbar({
               <path d="m12 22-3-6 5-1" />
               <path d="m2 12 6-3 1 5" />
             </svg>
-            <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 bg-sky-300 rounded-full border-2 border-indigo-600 animate-pulse" />
+            <span className="absolute -top-0.5 -right-0.5 w-2 h-2 sm:w-2.5 sm:h-2.5 bg-sky-300 rounded-full border-2 border-indigo-600 animate-pulse" />
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-1">
-              <span className="font-extrabold tracking-tight text-slate-800 text-lg leading-none">
+              <span className="font-extrabold tracking-tight text-slate-800 text-base sm:text-lg leading-none truncate">
                 Atelier
                 <span className="bg-gradient-to-r from-indigo-600 to-sky-500 bg-clip-text text-transparent">
                   Booth
                 </span>
               </span>
             </div>
-            <span className="text-[9px] font-bold uppercase tracking-widest text-slate-400">
+            <span className="hidden xs:block sm:block text-[9px] font-bold uppercase tracking-widest text-slate-400">
               Digital Photo Studio
             </span>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             type="button"
             onClick={onToggleFillLight}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
+            className={`inline-flex items-center justify-center gap-1.5 min-h-9 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
               fillLight
                 ? "bg-amber-100 text-amber-800 border-amber-300 shadow-sm"
                 : "bg-white/80 text-slate-600 border-slate-200/80 hover:bg-white"
@@ -81,7 +81,7 @@ export function Navbar({
           <button
             type="button"
             onClick={onToggleSound}
-            className={`p-2 rounded-full border transition ${
+            className={`min-h-9 min-w-9 flex items-center justify-center p-2 rounded-full border transition ${
               soundEnabled
                 ? "bg-white/80 text-slate-700 border-slate-200/80 hover:bg-white"
                 : "bg-slate-100 text-slate-400 border-slate-200/80"
@@ -98,7 +98,7 @@ export function Navbar({
           <button
             type="button"
             onClick={onOpenHistory}
-            className="relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-white/80 text-slate-700 border border-slate-200/80 hover:bg-white transition"
+            className="relative inline-flex items-center justify-center gap-1.5 min-h-9 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-semibold bg-white/80 text-slate-700 border border-slate-200/80 hover:bg-white transition"
             title="ดูรูปที่บันทึกไว้ในเซสชันนี้"
           >
             <History className="w-3.5 h-3.5 text-indigo-600" />

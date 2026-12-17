@@ -34,7 +34,7 @@ export function HistoryDrawer({
     <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40 backdrop-blur-xs">
       <div className="flex-1" onClick={onClose} aria-hidden="true" />
       <aside className="w-full max-w-md bg-[#fcfdfd] h-full shadow-2xl border-l border-slate-200 flex flex-col">
-        <div className="px-6 py-4 border-b border-slate-200/80 flex items-center justify-between">
+        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-200/80 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <Images className="w-5 h-5 text-indigo-600" />
             <div>
@@ -55,7 +55,7 @@ export function HistoryDrawer({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-5">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5">
           {items.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-center text-slate-400 px-6">
               <Images className="w-10 h-10 mb-3 opacity-40" />
@@ -129,7 +129,7 @@ export function HistoryDrawer({
         </div>
 
         {items.length > 0 && (
-          <div className="p-4 border-t border-slate-200/80">
+          <div className="p-4 pb-[max(1rem,env(safe-area-inset-bottom))] border-t border-slate-200/80">
             <button
               type="button"
               onClick={onClearAll}

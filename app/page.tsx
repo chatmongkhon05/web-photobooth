@@ -490,7 +490,7 @@ export default function PhotoboothPage() {
   };
 
   return (
-    <div className="min-h-screen bg-calm-studio text-slate-800 flex flex-col">
+    <div className="min-h-dvh bg-calm-studio text-slate-800 flex flex-col">
       {flash && (
         <div className="fixed inset-0 bg-white z-50 pointer-events-none" />
       )}
@@ -506,7 +506,7 @@ export default function PhotoboothPage() {
         onOpenHistory={() => setHistoryOpen(true)}
       />
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 flex flex-col justify-center">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 pt-3 pb-28 sm:py-6 lg:py-8 flex flex-col justify-start lg:justify-center">
         {viewMode === "camera" ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
             <CameraViewfinder

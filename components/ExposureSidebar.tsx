@@ -61,23 +61,43 @@ export function ExposureSidebar({
     targetCount === 1
       ? "grid-cols-1"
       : targetCount === 4
-      ? "grid-cols-2"
+      ? "grid-cols-4 lg:grid-cols-2"
       : "grid-cols-3 lg:grid-cols-1";
 
+  const primaryCtaLabel = isCapturing
+    ? "กำลังถ่าย..."
+    : retakeSlot !== null
+    ? `ถ่ายซ่อมช่อง ${retakeSlot + 1}`
+    : filledCount > 0 && filledCount < targetCount
+    ? `ถ่ายต่อ (${filledCount}/${targetCount})`
+    : `เริ่มถ่าย ${targetCount} ช็อต`;
+
   return (
-    <div className="lg:col-span-4 flex flex-col gap-5">
-      <div className="bg-[#fcfdfd] rounded-3xl p-5 shadow-lg shadow-slate-900/[0.04] border border-slate-200/80">
-        <div className="flex items-center justify-between mb-3.5">
+    <div className="lg:col-span-4 flex flex-col gap-4 lg:gap-5">
+      <div className="bg-[#fcfdfd] rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 shadow-lg shadow-slate-900/[0.04] border border-slate-200/80">
+        <div className="flex items-center justify-between mb-2.5 sm:mb-3.5">
           <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
             Exposure Strip
           </span>
-          <span className="text-xs font-extrabold text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full">
-            {filledCount} / {targetCount}{" "}
-            {targetCount === 1 ? "Shot" : "Shots"}
-          </span>
+          <div className="flex items-center gap-2">
+            {photos.length > 0 && !isCapturing && (
+              <button
+                type="button"
+                onClick={onClearAll}
+                className="lg:hidden inline-flex items-center gap-1 text-[11px] font-semibold text-rose-500 hover:text-rose-600"
+              >
+                <Trash2 className="w-3 h-3" />
+                ล้าง
+              </button>
+            )}
+            <span className="text-xs font-extrabold text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full">
+              {filledCount} / {targetCount}{" "}
+              {targetCount === 1 ? "Shot" : "Shots"}
+            </span>
+          </div>
         </div>
 
-        <div className={`grid ${gridColsClass} gap-3`}>
+        <div className={`grid ${gridColsClass} gap-2 sm:gap-3`}>
           {Array.from({ length: targetCount }, (_, slot) => {
             const photo = photos[slot];
             const isTargetRetake = retakeSlot === slot;
@@ -87,7 +107,7 @@ export function ExposureSidebar({
             return (
               <div
                 key={slot}
-                className={`group rounded-2xl bg-slate-100/70 border overflow-hidden flex items-center justify-center relative transition ${
+                className={`group rounded-xl sm:rounded-2xl bg-slate-100/70 border overflow-hidden flex items-center justify-center relative transition ${
                   isTargetRetake
                     ? "border-amber-400 ring-2 ring-amber-300/60"
                     : "border-dashed border-slate-200"
@@ -98,8 +118,8 @@ export function ExposureSidebar({
                       : "aspect-[4/3]"
                     : targetCount === 1
                     ? aspectMode === "portrait"
-                      ? "aspect-[3/4] max-h-72 mx-auto w-full max-w-[210px]"
-                      : "aspect-[4/3] max-h-56 mx-auto w-full"
+                      ? "aspect-[3/4] max-h-48 lg:max-h-72 mx-auto w-full max-w-[150px] lg:max-w-[210px]"
+                      : "aspect-[4/3] max-h-40 lg:max-h-56 mx-auto w-full max-w-[240px] lg:max-w-none"
                     : aspectMode === "portrait"
                     ? "aspect-[3/4] lg:h-32 lg:w-24 lg:mx-auto"
                     : "aspect-[4/3] lg:h-28 lg:aspect-auto"
@@ -158,7 +178,8 @@ export function ExposureSidebar({
         </div>
       </div>
 
-      <div className="bg-[#fcfdfd] rounded-3xl p-5 shadow-lg shadow-slate-900/[0.04] border border-slate-200/80 flex flex-col gap-3">
+      {/* Desktop Action Card */}
+      <div className="hidden lg:flex bg-[#fcfdfd] rounded-3xl p-5 shadow-lg shadow-slate-900/[0.04] border border-slate-200/80 flex-col gap-3">
         <button
           type="button"
           onClick={onStartCapture}
@@ -166,15 +187,7 @@ export function ExposureSidebar({
           className="w-full flex items-center justify-center gap-3 bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-bold py-4 px-6 rounded-2xl shadow-md shadow-indigo-600/20 transition disabled:opacity-40"
         >
           <Camera className="w-5 h-5" />
-          <span>
-            {isCapturing
-              ? "กำลังถ่ายต่อเนื่อง..."
-              : retakeSlot !== null
-              ? `ถ่ายซ่อมช่องที่ ${retakeSlot + 1}`
-              : filledCount > 0 && filledCount < targetCount
-              ? `ถ่ายต่อให้ครบ ${targetCount} ช็อต`
-              : `เริ่มถ่าย ${targetCount} ช็อต`}
-          </span>
+          <span>{primaryCtaLabel}</span>
           {!isCapturing && hasCamera && (
             <kbd className="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white/20 text-white/90">
               Space
@@ -234,6 +247,54 @@ export function ExposureSidebar({
           onChange={onUploadChange}
           className="hidden"
         />
+      </div>
+
+      {/* Mobile Sticky Bottom Shutter Bar */}
+      <div className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[#fcfdfd]/95 backdrop-blur-md border-t border-slate-200/80 px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(15,23,42,0.08)]">
+        <div className="max-w-lg mx-auto flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onSwitchCamera}
+            disabled={isCapturing || !hasCamera}
+            className="min-h-11 min-w-11 px-3 rounded-xl border border-slate-200 bg-white text-slate-700 flex items-center justify-center gap-1.5 text-xs font-semibold active:scale-95 transition disabled:opacity-40 shrink-0"
+            title="สลับกล้องหน้า/หลัง"
+          >
+            <RefreshCw className="w-4 h-4" />
+            <span className="hidden xs:inline">สลับ</span>
+          </button>
+
+          {allFilled && !isCapturing && retakeSlot === null ? (
+            <button
+              type="button"
+              onClick={onFinishToEditor}
+              className="flex-1 min-h-11 flex items-center justify-center gap-2 bg-emerald-600 active:scale-[0.98] text-white font-bold px-4 rounded-xl shadow-md shadow-emerald-600/20 text-sm transition"
+            >
+              <CheckCircle2 className="w-4 h-4" />
+              แต่งกรอบ & สติกเกอร์
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onStartCapture}
+              disabled={isCapturing || !hasCamera}
+              className="flex-1 min-h-11 flex items-center justify-center gap-2 bg-indigo-600 active:scale-[0.98] text-white font-bold px-4 rounded-xl shadow-md shadow-indigo-600/20 text-sm transition disabled:opacity-40"
+            >
+              <Camera className="w-4 h-4" />
+              <span>{primaryCtaLabel}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={onTriggerUpload}
+            disabled={isCapturing}
+            className="min-h-11 min-w-11 px-3 rounded-xl border border-slate-200 bg-white text-slate-700 flex items-center justify-center gap-1.5 text-xs font-semibold active:scale-95 transition disabled:opacity-40 shrink-0"
+            title="อัปโหลดรูปจากเครื่อง"
+          >
+            <Upload className="w-4 h-4" />
+            <span className="hidden xs:inline">อัปโหลด</span>
+          </button>
+        </div>
       </div>
     </div>
   );
