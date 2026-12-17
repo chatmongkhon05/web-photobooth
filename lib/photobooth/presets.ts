@@ -73,6 +73,75 @@ export interface PlacedSticker {
   rotation: number;
 }
 
+export interface ImageAdjustments {
+  /** Multiplier (0.7 .. 1.3, default 1) */
+  brightness: number;
+  /** Multiplier (0.7 .. 1.35, default 1) */
+  contrast: number;
+  /** Color temperature (-30 .. +30, default 0) */
+  warmth: number;
+  /** Film grain intensity (0 .. 35, default 0) */
+  grain: number;
+}
+
+export const DEFAULT_ADJUSTMENTS: ImageAdjustments = {
+  brightness: 1,
+  contrast: 1,
+  warmth: 0,
+  grain: 0,
+};
+
+export interface SlotCropOffset {
+  /** Normalized pan offset (-1 .. +1) */
+  x: number;
+  /** Normalized pan offset (-1 .. +1) */
+  y: number;
+}
+
+export interface DoodleStroke {
+  id: string;
+  color: string;
+  /** Normalized width relative to a 600px canvas (e.g. 4..14) */
+  width: number;
+  points: Array<{ x: number; y: number }>;
+}
+
+export type OverlayId =
+  | "none"
+  | "magazine"
+  | "washi-tape"
+  | "y2k-hud"
+  | "coquette";
+
+export interface OverlayPreset {
+  id: OverlayId;
+  name: string;
+  tag: string;
+}
+
+export const OVERLAY_PRESETS: OverlayPreset[] = [
+  { id: "none", name: "No Overlay", tag: "Clean" },
+  { id: "magazine", name: "Editorial Mag", tag: "Issue" },
+  { id: "washi-tape", name: "Washi Tape", tag: "Scrapbook" },
+  { id: "y2k-hud", name: "Camcorder HUD", tag: "REC" },
+  { id: "coquette", name: "Coquette Frame", tag: "Ribbon" },
+];
+
+export const DOODLE_COLORS = [
+  "#1e293b",
+  "#ffffff",
+  "#4f46e5",
+  "#ec4899",
+  "#f59e0b",
+  "#10b981",
+];
+
+export const DOODLE_WIDTHS = [
+  { label: "S", value: 4 },
+  { label: "M", value: 8 },
+  { label: "L", value: 14 },
+];
+
 export const LAYOUTS: LayoutOption[] = [
   {
     id: "strip-3",

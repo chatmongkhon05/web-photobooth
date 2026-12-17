@@ -1,19 +1,14 @@
 "use client";
 
 import React from "react";
-import { Download, Images, Trash2, X } from "lucide-react";
-
-export interface SavedStripItem {
-  id: string;
-  dataUrl: string;
-  createdAt: string;
-  layoutName: string;
-}
+import { Download, Images, Pencil, Trash2, X } from "lucide-react";
+import type { SavedStripItem } from "@/lib/photobooth/storage";
 
 interface HistoryDrawerProps {
   open: boolean;
   items: SavedStripItem[];
   onClose: () => void;
+  onReEdit: (item: SavedStripItem) => void;
   onDelete: (id: string) => void;
   onClearAll: () => void;
 }
@@ -22,6 +17,7 @@ export function HistoryDrawer({
   open,
   items,
   onClose,
+  onReEdit,
   onDelete,
   onClearAll,
 }: HistoryDrawerProps) {
@@ -36,21 +32,17 @@ export function HistoryDrawer({
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40 backdrop-blur-xs">
-      <div
-        className="flex-1"
-        onClick={onClose}
-        aria-hidden="true"
-      />
+      <div className="flex-1" onClick={onClose} aria-hidden="true" />
       <aside className="w-full max-w-md bg-[#fcfdfd] h-full shadow-2xl border-l border-slate-200 flex flex-col">
         <div className="px-6 py-4 border-b border-slate-200/80 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <Images className="w-5 h-5 text-indigo-600" />
             <div>
               <h2 className="text-sm font-bold text-slate-800">
-                คลังภาพที่บันทึกไว้
+                คลังภาพที่บันทึกไว้ (IndexedDB)
               </h2>
               <p className="text-[11px] text-slate-400">
-                บันทึกล่าสุดบนเบราว์เซอร์นี้ ({items.length} รายการ)
+                เก็บได้สูงสุด 24 รายการ พร้อมกลับมาแก้ไขต่อได้ ({items.length})
               </p>
             </div>
           </div>
@@ -72,53 +64,66 @@ export function HistoryDrawer({
               </p>
               <p className="text-xs mt-1 leading-relaxed">
                 เมื่อถ่ายและแต่งรูปเสร็จ กดปุ่ม &ldquo;เก็บเข้าคลังภาพ&rdquo;
-                เพื่อเก็บรูปไว้ดาวน์โหลดย้อนหลังได้ที่นี่
+                เพื่อเก็บรูปไว้ดาวน์โหลดหรือกลับมาแต่งเพิ่มภายหลังได้
               </p>
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-4">
-              {items.map((item) => (
-                <div
-                  key={item.id}
-                  className="bg-white rounded-2xl border border-slate-200/80 p-2.5 shadow-sm flex flex-col gap-2"
-                >
-                  <div className="rounded-xl overflow-hidden bg-slate-100 aspect-[3/4] flex items-center justify-center">
-                    <img
-                      src={item.dataUrl}
-                      alt={item.layoutName}
-                      className="w-full h-full object-contain"
-                    />
-                  </div>
-                  <div className="flex items-center justify-between gap-1 px-0.5">
-                    <div className="min-w-0">
-                      <p className="text-[11px] font-bold text-slate-700 truncate">
-                        {item.layoutName}
-                      </p>
-                      <p className="text-[10px] text-slate-400">
-                        {item.createdAt}
-                      </p>
+              {items.map((item) => {
+                const canEdit = Boolean(item.photos?.length && item.settings);
+                return (
+                  <div
+                    key={item.id}
+                    className="bg-white rounded-2xl border border-slate-200/80 p-2.5 shadow-sm flex flex-col gap-2"
+                  >
+                    <div className="rounded-xl overflow-hidden bg-slate-100 aspect-[3/4] flex items-center justify-center">
+                      <img
+                        src={item.dataUrl}
+                        alt={item.layoutName}
+                        className="w-full h-full object-contain"
+                      />
                     </div>
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => downloadItem(item)}
-                        className="p-1.5 rounded-lg bg-indigo-50 text-indigo-600 hover:bg-indigo-100 transition"
-                        title="ดาวน์โหลด"
-                      >
-                        <Download className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onDelete(item.id)}
-                        className="p-1.5 rounded-lg bg-slate-50 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition"
-                        title="ลบ"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                    <div className="flex items-center justify-between gap-1 px-0.5">
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-bold text-slate-700 truncate">
+                          {item.layoutName}
+                        </p>
+                        <p className="text-[10px] text-slate-400">
+                          {item.createdAt}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        {canEdit && (
+                          <button
+                            type="button"
+                            onClick={() => onReEdit(item)}
+                            className="p-1.5 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100 transition"
+                            title="เปิดกลับมาแก้ไขต่อ"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => downloadItem(item)}
+                          className="p-1.5 rounded-lg bg-indigo-50 text-indigo-600 hover:bg-indigo-100 transition"
+                          title="ดาวน์โหลด"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onDelete(item.id)}
+                          className="p-1.5 rounded-lg bg-slate-50 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition"
+                          title="ลบ"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

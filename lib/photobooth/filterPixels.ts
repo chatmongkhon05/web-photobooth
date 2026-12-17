@@ -1,4 +1,8 @@
-import type { PixelFilterParams } from "./presets";
+import {
+  DEFAULT_ADJUSTMENTS,
+  type ImageAdjustments,
+  type PixelFilterParams,
+} from "./presets";
 
 function clamp255(v: number): number {
   return v < 0 ? 0 : v > 255 ? 255 : v;
@@ -18,10 +22,8 @@ function multiply3x3(a: number[], b: number[]): number[] {
 }
 
 function buildColorMatrix(params: PixelFilterParams): number[] {
-  // Start with identity matrix
   let m = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
-  // Hue rotate (W3C Filter Effects spec)
   if (params.hueRotate !== 0) {
     const rad = (params.hueRotate * Math.PI) / 180;
     const cos = Math.cos(rad);
@@ -40,7 +42,6 @@ function buildColorMatrix(params: PixelFilterParams): number[] {
     m = multiply3x3(hueMat, m);
   }
 
-  // Saturate
   if (params.saturate !== 1) {
     const s = params.saturate;
     const satMat = [
@@ -57,7 +58,6 @@ function buildColorMatrix(params: PixelFilterParams): number[] {
     m = multiply3x3(satMat, m);
   }
 
-  // Grayscale
   if (params.grayscale > 0) {
     const g = 1 - params.grayscale;
     const grayMat = [
@@ -74,7 +74,6 @@ function buildColorMatrix(params: PixelFilterParams): number[] {
     m = multiply3x3(grayMat, m);
   }
 
-  // Sepia
   if (params.sepia > 0) {
     const p = params.sepia;
     const inv = 1 - p;
@@ -96,15 +95,22 @@ function buildColorMatrix(params: PixelFilterParams): number[] {
 }
 
 /**
- * Apply pixel-level filter adjustments directly onto Canvas 2D ImageData.
- * Ensures identical color output across desktop browsers and iOS Safari,
- * where CanvasRenderingContext2D.filter may be unsupported.
+ * Deterministic fast PRNG for film grain so repeated renders are visually steady.
  */
-export function applyFilterToCanvas(
-  ctx: CanvasRenderingContext2D,
-  width: number,
-  height: number,
-  params: PixelFilterParams
+function grainNoise(index: number): number {
+  let x = (index + 1) * 374761393;
+  x = (x ^ (x >> 13)) * 1274126177;
+  x = x ^ (x >> 16);
+  return ((x & 0xff) / 127.5) - 1;
+}
+
+/**
+ * Pure RGBA pixel processor so unit tests and Canvas can share the exact math.
+ */
+export function applyPixelFilterToBuffer(
+  data: Uint8ClampedArray,
+  params: PixelFilterParams,
+  adjustments: ImageAdjustments = DEFAULT_ADJUSTMENTS
 ) {
   const isNoop =
     params.brightness === 1 &&
@@ -112,16 +118,20 @@ export function applyFilterToCanvas(
     params.saturate === 1 &&
     params.sepia === 0 &&
     params.grayscale === 0 &&
-    params.hueRotate === 0;
+    params.hueRotate === 0 &&
+    adjustments.brightness === 1 &&
+    adjustments.contrast === 1 &&
+    adjustments.warmth === 0 &&
+    adjustments.grain === 0;
 
   if (isNoop) return;
 
-  const imageData = ctx.getImageData(0, 0, width, height);
-  const data = imageData.data;
   const m = buildColorMatrix(params);
-  const b = params.brightness;
-  const c = params.contrast;
+  const b = params.brightness * adjustments.brightness;
+  const c = params.contrast * adjustments.contrast;
   const offset = 128 * (1 - c);
+  const warmth = adjustments.warmth;
+  const grain = adjustments.grain;
 
   const m0 = m[0] * b * c;
   const m1 = m[1] * b * c;
@@ -138,10 +148,27 @@ export function applyFilterToCanvas(
     const g = data[i + 1];
     const bl = data[i + 2];
 
-    data[i] = clamp255(m0 * r + m1 * g + m2 * bl + offset);
-    data[i + 1] = clamp255(m3 * r + m4 * g + m5 * bl + offset);
-    data[i + 2] = clamp255(m6 * r + m7 * g + m8 * bl + offset);
-  }
+    const n = grain > 0 ? grainNoise(i >> 2) * grain : 0;
 
+    data[i] = clamp255(m0 * r + m1 * g + m2 * bl + offset + warmth + n);
+    data[i + 1] = clamp255(
+      m3 * r + m4 * g + m5 * bl + offset + warmth * 0.25 + n
+    );
+    data[i + 2] = clamp255(m6 * r + m7 * g + m8 * bl + offset - warmth + n);
+  }
+}
+
+/**
+ * Apply pixel-level filter & fine-tuning adjustments onto Canvas 2D ImageData.
+ */
+export function applyFilterToCanvas(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  params: PixelFilterParams,
+  adjustments: ImageAdjustments = DEFAULT_ADJUSTMENTS
+) {
+  const imageData = ctx.getImageData(0, 0, width, height);
+  applyPixelFilterToBuffer(imageData.data, params, adjustments);
   ctx.putImageData(imageData, 0, 0);
 }

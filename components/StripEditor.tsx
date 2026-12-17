@@ -2,64 +2,100 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
+  ArrowDown,
+  ArrowLeft,
   ArrowLeftRight,
+  ArrowRight,
+  ArrowUp,
   BookmarkPlus,
   Calendar,
   Camera,
   Check,
   Copy,
   Download,
+  Film,
   Image as ImageIcon,
+  Layers,
   LayoutGrid,
   Minus,
+  Move,
+  PenTool,
+  Play,
   Plus,
+  Printer,
   RotateCcw,
   RotateCw,
   Share2,
+  Sliders,
   Smile,
   Sparkles,
+  Square,
   Trash2,
   Type,
+  Undo2,
+  Upload,
+  X,
 } from "lucide-react";
 import {
   CAPTION_FONTS,
   CUSTOM_BG_SWATCHES,
+  DEFAULT_ADJUSTMENTS,
+  DOODLE_COLORS,
+  DOODLE_WIDTHS,
   FILTERS,
   FRAMES,
   LAYOUTS,
+  OVERLAY_PRESETS,
   STICKER_PRESETS,
   type AspectRatioMode,
+  type DoodleStroke,
   type FilterOption,
   type FontOption,
   type FrameOption,
+  type ImageAdjustments,
   type LayoutOption,
+  type OverlayId,
   type PlacedSticker,
+  type SlotCropOffset,
 } from "@/lib/photobooth/presets";
 import {
+  exportLiveMotionVideo,
   getLayoutGeometry,
   renderPhotoboothStrip,
+  renderPrintSheet4x6,
   type CustomFrameOverride,
 } from "@/lib/photobooth/renderer";
 
 interface StripEditorProps {
   photos: string[];
+  burstFramesBySlot: string[][];
   activeLayout: LayoutOption;
   aspectMode: AspectRatioMode;
   selectedFilter: FilterOption;
+  adjustments: ImageAdjustments;
+  cropOffsets: SlotCropOffset[];
   selectedFrame: FrameOption;
   customBg: CustomFrameOverride | null;
+  overlayId: OverlayId;
+  customOverlayUrl: string | null;
   caption: string;
   selectedFont: FontOption;
   showDate: boolean;
   stickers: PlacedSticker[];
+  doodleStrokes: DoodleStroke[];
   onSelectLayout: (layout: LayoutOption) => void;
   onSelectFilter: (filter: FilterOption) => void;
+  onChangeAdjustments: (next: ImageAdjustments) => void;
+  onChangeCropOffset: (slotIndex: number, offset: SlotCropOffset) => void;
   onSelectFrame: (frame: FrameOption) => void;
   onSelectCustomBg: (override: CustomFrameOverride | null) => void;
+  onSelectOverlay: (id: OverlayId) => void;
+  onChangeCustomOverlay: (dataUrl: string | null) => void;
   onChangeCaption: (val: string) => void;
   onSelectFont: (font: FontOption) => void;
   onToggleShowDate: () => void;
   onChangeStickers: (stickers: PlacedSticker[]) => void;
+  onChangeDoodleStrokes: (strokes: DoodleStroke[]) => void;
   onRetakeSingleSlot: (slotIndex: number) => void;
   onSwapSlots: (a: number, b: number) => void;
   onResetAll: () => void;
@@ -71,11 +107,10 @@ function clamp(val: number, min: number, max: number) {
 }
 
 let stickerSeq = 0;
-
 function createPlacedSticker(emoji: string): PlacedSticker {
   stickerSeq += 1;
-  const jitterX = ((stickerSeq * 37) % 17 - 8) * 0.01;
-  const jitterY = ((stickerSeq * 53) % 17 - 8) * 0.01;
+  const jitterX = (((stickerSeq * 37) % 17) - 8) * 0.01;
+  const jitterY = (((stickerSeq * 53) % 17) - 8) * 0.01;
   const angle = ((stickerSeq * 29) % 21) - 10;
   return {
     id: `stk-${stickerSeq}-${Math.random().toString(36).slice(2, 6)}`,
@@ -87,25 +122,51 @@ function createPlacedSticker(emoji: string): PlacedSticker {
   };
 }
 
+let strokeSeq = 0;
+function createDoodleStroke(
+  color: string,
+  width: number,
+  point: { x: number; y: number }
+): DoodleStroke {
+  strokeSeq += 1;
+  return {
+    id: `drw-${strokeSeq}`,
+    color,
+    width,
+    points: [point],
+  };
+}
+
 export function StripEditor({
   photos,
+  burstFramesBySlot,
   activeLayout,
   aspectMode,
   selectedFilter,
+  adjustments,
+  cropOffsets,
   selectedFrame,
   customBg,
+  overlayId,
+  customOverlayUrl,
   caption,
   selectedFont,
   showDate,
   stickers,
+  doodleStrokes,
   onSelectLayout,
   onSelectFilter,
+  onChangeAdjustments,
+  onChangeCropOffset,
   onSelectFrame,
   onSelectCustomBg,
+  onSelectOverlay,
+  onChangeCustomOverlay,
   onChangeCaption,
   onSelectFont,
   onToggleShowDate,
   onChangeStickers,
+  onChangeDoodleStrokes,
   onRetakeSingleSlot,
   onSwapSlots,
   onResetAll,
@@ -113,7 +174,9 @@ export function StripEditor({
 }: StripEditorProps) {
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const exportCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const slotCacheRef = useRef<Map<string, HTMLCanvasElement>>(new Map());
   const previewBoxRef = useRef<HTMLDivElement | null>(null);
+  const overlayInputRef = useRef<HTMLInputElement | null>(null);
 
   const [baseImage, setBaseImage] = useState<string | null>(null);
   const [isRendering, setIsRendering] = useState<boolean>(false);
@@ -121,6 +184,18 @@ export function StripEditor({
     null
   );
   const [previewWidth, setPreviewWidth] = useState<number>(260);
+  const [editingCropSlot, setEditingCropSlot] = useState<number | null>(null);
+
+  const [decorTab, setDecorTab] = useState<"stickers" | "draw">("stickers");
+  const [penColor, setPenColor] = useState<string>(DOODLE_COLORS[0]);
+  const [penWidth, setPenWidth] = useState<number>(DOODLE_WIDTHS[1].value);
+  const [activeStroke, setActiveStroke] = useState<DoodleStroke | null>(null);
+
+  const [isLivePreview, setIsLivePreview] = useState<boolean>(false);
+  const [liveFrameIdx, setLiveFrameIdx] = useState<number>(0);
+  const [isExportingVideo, setIsExportingVideo] = useState<boolean>(false);
+  const [videoError, setVideoError] = useState<string | null>(null);
+
   const [copied, setCopied] = useState<boolean>(false);
   const [savedNotice, setSavedNotice] = useState<boolean>(false);
 
@@ -129,7 +204,34 @@ export function StripEditor({
     [activeLayout.id, aspectMode]
   );
 
-  // Track exact rendered width of the preview container so DOM stickers match canvas export size
+  const hasMotionFrames = useMemo(
+    () =>
+      burstFramesBySlot
+        .slice(0, activeLayout.shotCount)
+        .some((frames) => frames && frames.length > 1),
+    [burstFramesBySlot, activeLayout.shotCount]
+  );
+
+  const maxMotionFrames = useMemo(
+    () =>
+      Math.max(
+        1,
+        ...burstFramesBySlot
+          .slice(0, activeLayout.shotCount)
+          .map((f) => f?.length ?? 0)
+      ),
+    [burstFramesBySlot, activeLayout.shotCount]
+  );
+
+  // Cycle live motion frame index when live preview is active
+  useEffect(() => {
+    if (!isLivePreview || !hasMotionFrames) return;
+    const timer = window.setInterval(() => {
+      setLiveFrameIdx((prev) => (prev + 1) % maxMotionFrames);
+    }, 170);
+    return () => window.clearInterval(timer);
+  }, [isLivePreview, hasMotionFrames, maxMotionFrames]);
+
   useEffect(() => {
     const el = previewBoxRef.current;
     if (!el) return;
@@ -143,9 +245,27 @@ export function StripEditor({
     return () => observer.disconnect();
   }, [baseImage, activeLayout.id]);
 
-  // Render base strip (without stickers; stickers are interactive DOM overlays during editing)
+  // Photos to display (either still shots or active motion frame)
+  const displayPhotos = useMemo(() => {
+    const sliced = photos.slice(0, activeLayout.shotCount);
+    if (!isLivePreview || !hasMotionFrames) return sliced;
+    return sliced.map((fallback, idx) => {
+      const burst = burstFramesBySlot[idx];
+      if (!burst || burst.length === 0) return fallback;
+      return burst[liveFrameIdx % burst.length];
+    });
+  }, [
+    photos,
+    activeLayout.shotCount,
+    isLivePreview,
+    hasMotionFrames,
+    burstFramesBySlot,
+    liveFrameIdx,
+  ]);
+
+  // Render base strip (without stickers or live activeStroke; committed doodles baked cleanly)
   useEffect(() => {
-    if (photos.length < activeLayout.shotCount) return;
+    if (displayPhotos.length < activeLayout.shotCount) return;
     let cancelled = false;
 
     const run = async () => {
@@ -154,16 +274,22 @@ export function StripEditor({
       if (!canvas) return;
       try {
         const url = await renderPhotoboothStrip(canvas, {
-          photos: photos.slice(0, activeLayout.shotCount),
+          photos: displayPhotos,
           layoutId: activeLayout.id,
           aspectMode,
           filter: selectedFilter,
+          adjustments,
+          cropOffsets,
           frame: selectedFrame,
           customOverride: customBg,
+          overlayId,
+          customOverlayUrl,
           caption,
           font: selectedFont,
           showDate,
           stickers: [],
+          doodleStrokes,
+          slotCache: slotCacheRef.current,
         });
         if (!cancelled) {
           setBaseImage(url);
@@ -180,16 +306,21 @@ export function StripEditor({
       cancelled = true;
     };
   }, [
-    photos,
+    displayPhotos,
     activeLayout.id,
     activeLayout.shotCount,
     aspectMode,
     selectedFilter,
+    adjustments,
+    cropOffsets,
     selectedFrame,
     customBg,
+    overlayId,
+    customOverlayUrl,
     caption,
     selectedFont,
     showDate,
+    doodleStrokes,
   ]);
 
   const renderFinalWithStickers = async (
@@ -202,12 +333,18 @@ export function StripEditor({
       layoutId: activeLayout.id,
       aspectMode,
       filter: selectedFilter,
+      adjustments,
+      cropOffsets,
       frame: selectedFrame,
       customOverride: customBg,
+      overlayId,
+      customOverlayUrl,
       caption,
       font: selectedFont,
       showDate,
       stickers,
+      doodleStrokes,
+      slotCache: slotCacheRef.current,
       mimeType,
       quality: 0.94,
     });
@@ -218,9 +355,66 @@ export function StripEditor({
     const dataUrl = await renderFinalWithStickers(mime);
     if (!dataUrl) return;
     const link = document.createElement("a");
-    link.download = `atelierbooth-${activeLayout.id}-${Date.now()}.${format === "png" ? "png" : "jpg"}`;
+    link.download = `atelierbooth-${activeLayout.id}-${Date.now()}.${
+      format === "png" ? "png" : "jpg"
+    }`;
     link.href = dataUrl;
     link.click();
+  };
+
+  const handlePrint4x6 = async () => {
+    const stripUrl = await renderFinalWithStickers("image/png");
+    const canvas = exportCanvasRef.current;
+    if (!stripUrl || !canvas) return;
+    const sheetUrl = await renderPrintSheet4x6(
+      canvas,
+      stripUrl,
+      activeLayout.id
+    );
+    const link = document.createElement("a");
+    link.download = `atelierbooth-print-4x6-${Date.now()}.png`;
+    link.href = sheetUrl;
+    link.click();
+  };
+
+  const handleExportVideo = async () => {
+    if (!hasMotionFrames || isExportingVideo) return;
+    setIsExportingVideo(true);
+    setVideoError(null);
+    try {
+      const { blob, extension } = await exportLiveMotionVideo(
+        {
+          layoutId: activeLayout.id,
+          aspectMode,
+          filter: selectedFilter,
+          adjustments,
+          cropOffsets,
+          frame: selectedFrame,
+          customOverride: customBg,
+          overlayId,
+          customOverlayUrl,
+          caption,
+          font: selectedFont,
+          showDate,
+          stickers,
+          doodleStrokes,
+        },
+        burstFramesBySlot.slice(0, activeLayout.shotCount),
+        photos.slice(0, activeLayout.shotCount)
+      );
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.download = `atelierbooth-live-${Date.now()}.${extension}`;
+      link.href = url;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    } catch (err) {
+      setVideoError(
+        err instanceof Error ? err.message : "ไม่สามารถสร้างวิดีโอได้"
+      );
+    } finally {
+      setIsExportingVideo(false);
+    }
   };
 
   const handleCopyClipboard = async () => {
@@ -238,7 +432,7 @@ export function StripEditor({
         return;
       }
     } catch {
-      // Fallback to download if clipboard write is blocked
+      // Fallback
     }
     handleDownload("png");
   };
@@ -260,7 +454,7 @@ export function StripEditor({
         return;
       }
     } catch {
-      // User cancelled or unsupported
+      // Cancelled
     }
     handleDownload("png");
   };
@@ -273,7 +467,23 @@ export function StripEditor({
     setTimeout(() => setSavedNotice(false), 1800);
   };
 
+  const handleUploadCustomOverlay = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        onChangeCustomOverlay(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
   const addSticker = (emoji: string) => {
+    setDecorTab("stickers");
     const next = createPlacedSticker(emoji);
     onChangeStickers([...stickers, next]);
     setSelectedStickerId(next.id);
@@ -296,6 +506,7 @@ export function StripEditor({
     e: React.PointerEvent<HTMLButtonElement>,
     sticker: PlacedSticker
   ) => {
+    if (decorTab === "draw") return;
     e.stopPropagation();
     e.preventDefault();
     setSelectedStickerId(sticker.id);
@@ -323,23 +534,100 @@ export function StripEditor({
     window.addEventListener("pointerup", handleUp);
   };
 
+  const startDrawing = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (decorTab !== "draw") return;
+    const box = previewBoxRef.current;
+    if (!box) return;
+
+    e.preventDefault();
+    const rect = box.getBoundingClientRect();
+    const startPt = {
+      x: clamp((e.clientX - rect.left) / rect.width, 0, 1),
+      y: clamp((e.clientY - rect.top) / rect.height, 0, 1),
+    };
+    const stroke = createDoodleStroke(penColor, penWidth, startPt);
+    setActiveStroke(stroke);
+
+    const currentPoints = [startPt];
+
+    const handleMove = (moveEvent: PointerEvent) => {
+      const r = box.getBoundingClientRect();
+      const pt = {
+        x: clamp((moveEvent.clientX - r.left) / r.width, 0, 1),
+        y: clamp((moveEvent.clientY - r.top) / r.height, 0, 1),
+      };
+      currentPoints.push(pt);
+      setActiveStroke({ ...stroke, points: [...currentPoints] });
+    };
+
+    const handleUp = () => {
+      window.removeEventListener("pointermove", handleMove);
+      window.removeEventListener("pointerup", handleUp);
+      if (currentPoints.length >= 2) {
+        onChangeDoodleStrokes([
+          ...doodleStrokes,
+          { ...stroke, points: currentPoints },
+        ]);
+      }
+      setActiveStroke(null);
+    };
+
+    window.addEventListener("pointermove", handleMove);
+    window.addEventListener("pointerup", handleUp);
+  };
+
   const selectedSticker = stickers.find((s) => s.id === selectedStickerId);
   const maxPreviewWidthClass =
     activeLayout.id === "grid-2x2" || activeLayout.id === "polaroid"
       ? "max-w-[330px]"
       : "max-w-[260px]";
 
+  const isAdjustmentsDefault =
+    adjustments.brightness === DEFAULT_ADJUSTMENTS.brightness &&
+    adjustments.contrast === DEFAULT_ADJUSTMENTS.contrast &&
+    adjustments.warmth === DEFAULT_ADJUSTMENTS.warmth &&
+    adjustments.grain === DEFAULT_ADJUSTMENTS.grain;
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
       {/* Left: Interactive Print Preview */}
       <div className="lg:col-span-5 lg:sticky lg:top-24 flex flex-col items-center bg-[#fcfdfd] p-6 sm:p-8 rounded-[2rem] border border-slate-200/80 shadow-lg shadow-slate-900/[0.04]">
-        <div className="w-full flex items-center justify-between mb-4">
+        <div className="w-full flex items-center justify-between gap-2 mb-4">
           <span className="text-xs font-bold uppercase tracking-widest text-slate-400">
             Final Print Preview
           </span>
-          <span className="text-[11px] font-semibold text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full">
-            {isRendering ? "Updating..." : selectedFilter.name}
-          </span>
+
+          <div className="flex items-center gap-2">
+            {hasMotionFrames && (
+              <button
+                type="button"
+                onClick={() => setIsLivePreview((prev) => !prev)}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${
+                  isLivePreview
+                    ? "bg-rose-500 text-white border-rose-500 shadow-sm"
+                    : "bg-white text-slate-600 border-slate-200 hover:border-rose-300"
+                }`}
+                title="เล่นภาพเคลื่อนไหว Live Motion"
+              >
+                {isLivePreview ? (
+                  <>
+                    <Square className="w-2.5 h-2.5 fill-current" />
+                    Stop Live
+                  </>
+                ) : (
+                  <>
+                    <Play className="w-2.5 h-2.5 fill-current" />
+                    Live Motion
+                  </>
+                )}
+              </button>
+            )}
+            <span className="text-[11px] font-semibold text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full">
+              {isRendering && !isLivePreview
+                ? "Updating..."
+                : selectedFilter.name}
+            </span>
+          </div>
         </div>
 
         <canvas ref={previewCanvasRef} className="hidden" />
@@ -352,7 +640,10 @@ export function StripEditor({
           >
             <div
               ref={previewBoxRef}
-              className={`relative select-none touch-none ${maxPreviewWidthClass} w-full rounded-xl overflow-hidden shadow-lg`}
+              onPointerDown={startDrawing}
+              className={`relative select-none touch-none ${maxPreviewWidthClass} w-full rounded-xl overflow-hidden shadow-lg ${
+                decorTab === "draw" ? "cursor-crosshair" : ""
+              }`}
             >
               <img
                 src={baseImage}
@@ -361,8 +652,35 @@ export function StripEditor({
                 className="w-full h-auto block"
               />
 
+              {/* Live SVG stroke preview while actively drawing */}
+              {activeStroke && activeStroke.points.length >= 2 && (
+                <svg
+                  viewBox={`0 0 ${geometry.canvasWidth} ${geometry.canvasHeight}`}
+                  className="pointer-events-none absolute inset-0 w-full h-full"
+                >
+                  <polyline
+                    fill="none"
+                    stroke={activeStroke.color}
+                    strokeWidth={
+                      activeStroke.width * (geometry.canvasWidth / 600)
+                    }
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    points={activeStroke.points
+                      .map(
+                        (p) =>
+                          `${p.x * geometry.canvasWidth},${
+                            p.y * geometry.canvasHeight
+                          }`
+                      )
+                      .join(" ")}
+                  />
+                </svg>
+              )}
+
               {stickers.map((stk) => {
-                const isSelected = stk.id === selectedStickerId;
+                const isSelected =
+                  decorTab === "stickers" && stk.id === selectedStickerId;
                 const pxSize = Math.max(
                   14,
                   (52 * stk.scale * previewWidth) / geometry.canvasWidth
@@ -374,7 +692,7 @@ export function StripEditor({
                     onPointerDown={(e) => startDragSticker(e, stk)}
                     onClick={(e) => {
                       e.stopPropagation();
-                      setSelectedStickerId(stk.id);
+                      if (decorTab === "stickers") setSelectedStickerId(stk.id);
                     }}
                     style={{
                       left: `${stk.x * 100}%`,
@@ -383,7 +701,11 @@ export function StripEditor({
                       lineHeight: 1,
                       transform: `translate(-50%, -50%) rotate(${stk.rotation}deg)`,
                     }}
-                    className={`absolute cursor-grab active:cursor-grabbing rounded-lg p-1 transition-shadow ${
+                    className={`absolute rounded-lg p-1 transition-shadow ${
+                      decorTab === "draw"
+                        ? "pointer-events-none"
+                        : "cursor-grab active:cursor-grabbing"
+                    } ${
                       isSelected
                         ? "ring-2 ring-indigo-500 bg-white/25 backdrop-blur-[1px]"
                         : "hover:ring-1 hover:ring-indigo-300"
@@ -398,16 +720,18 @@ export function StripEditor({
           </div>
         )}
 
-        {stickers.length > 0 && (
-          <p className="text-[11px] text-slate-400 mt-3 text-center">
-            ลากสติกเกอร์บนรูปเพื่อย้ายตำแหน่ง หรือแตะเพื่อปรับขนาดและหมุน
-          </p>
-        )}
+        <p className="text-[11px] text-slate-400 mt-3 text-center">
+          {decorTab === "draw"
+            ? "โหมดปากกา: ลากนิ้วหรือเมาส์บนภาพเพื่อวาดลายเส้น"
+            : stickers.length > 0
+            ? "ลากสติกเกอร์บนรูปเพื่อย้ายตำแหน่ง หรือแตะเพื่อปรับขนาดและหมุน"
+            : "เพิ่มสติกเกอร์หรือสลับไปโหมดปากกาด้านขวาเพื่อตกแต่งเพิ่มเติม"}
+        </p>
       </div>
 
       {/* Right: Studio Controls */}
       <div className="lg:col-span-7 flex flex-col gap-6 bg-[#fcfdfd] p-6 sm:p-8 rounded-[2rem] border border-slate-200/80 shadow-lg shadow-slate-900/[0.04]">
-        {/* 0. Layout & Slot Management */}
+        {/* 0. Layout, Retake & Pan/Crop */}
         <div>
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <h2 className="text-sm font-bold text-slate-800 flex items-center gap-2">
@@ -439,10 +763,15 @@ export function StripEditor({
             {Array.from({ length: activeLayout.shotCount }, (_, idx) => {
               const src = photos[idx];
               const nextIdx = (idx + 1) % activeLayout.shotCount;
+              const isCropping = editingCropSlot === idx;
               return (
                 <div
                   key={idx}
-                  className="flex items-center gap-2 p-2 rounded-xl border border-slate-200 bg-white"
+                  className={`flex items-center gap-2 p-2 rounded-xl border transition ${
+                    isCropping
+                      ? "border-indigo-400 bg-indigo-50/50"
+                      : "border-slate-200 bg-white"
+                  }`}
                 >
                   <img
                     src={src}
@@ -462,7 +791,20 @@ export function StripEditor({
                         title={`ถ่ายซ่อมช่อง 0${idx + 1}`}
                       >
                         <Camera className="w-2.5 h-2.5" />
-                        ซ่อม
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setEditingCropSlot(isCropping ? null : idx)
+                        }
+                        className={`p-1 rounded transition ${
+                          isCropping
+                            ? "bg-indigo-600 text-white"
+                            : "bg-slate-100 hover:bg-indigo-50 text-slate-600 hover:text-indigo-700"
+                        }`}
+                        title={`เลื่อนตำแหน่งภาพช่อง 0${idx + 1}`}
+                      >
+                        <Move className="w-2.5 h-2.5" />
                       </button>
                       {activeLayout.shotCount > 1 && (
                         <button
@@ -480,13 +822,80 @@ export function StripEditor({
               );
             })}
           </div>
+
+          {/* Slot Crop / Pan Controls */}
+          {editingCropSlot !== null && (
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-indigo-50/70 border border-indigo-200/80">
+              <span className="text-xs font-bold text-indigo-900">
+                ปรับตำแหน่งภาพ ช่อง 0{editingCropSlot + 1}
+              </span>
+              <div className="flex items-center gap-1">
+                {(
+                  [
+                    {
+                      icon: ArrowLeft,
+                      dx: -0.25,
+                      dy: 0,
+                      title: "เลื่อนซ้าย",
+                    },
+                    { icon: ArrowUp, dx: 0, dy: -0.25, title: "เลื่อนขึ้น" },
+                    { icon: ArrowDown, dx: 0, dy: 0.25, title: "เลื่อนลง" },
+                    {
+                      icon: ArrowRight,
+                      dx: 0.25,
+                      dy: 0,
+                      title: "เลื่อนขวา",
+                    },
+                  ] as const
+                ).map((btn) => {
+                  const Icon = btn.icon;
+                  return (
+                    <button
+                      key={btn.title}
+                      type="button"
+                      onClick={() => {
+                        const cur = cropOffsets[editingCropSlot] ?? {
+                          x: 0,
+                          y: 0,
+                        };
+                        onChangeCropOffset(editingCropSlot, {
+                          x: clamp(cur.x + btn.dx, -1, 1),
+                          y: clamp(cur.y + btn.dy, -1, 1),
+                        });
+                      }}
+                      className="p-1.5 rounded-lg bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-100"
+                      title={btn.title}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChangeCropOffset(editingCropSlot, { x: 0, y: 0 })
+                  }
+                  className="px-2 py-1 rounded-lg bg-white border border-indigo-200 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100 ml-1"
+                >
+                  กลาง
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditingCropSlot(null)}
+                  className="p-1 text-slate-400 hover:text-slate-600 ml-1"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
-        {/* 1. Filters */}
-        <div>
-          <h2 className="text-sm font-bold text-slate-800 flex items-center gap-2 mb-3">
+        {/* 1. Filters & Fine-Tune Adjustments */}
+        <div className="space-y-3">
+          <h2 className="text-sm font-bold text-slate-800 flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-indigo-600" />
-            1. เลือกโทนสีและฟิลเตอร์
+            1. เลือกโทนสีและปรับแสงละเอียด
           </h2>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
             {FILTERS.map((filter) => {
@@ -510,13 +919,127 @@ export function StripEditor({
               );
             })}
           </div>
+
+          <div className="p-3.5 rounded-2xl bg-slate-50/90 border border-slate-200/70 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-600 flex items-center gap-1.5">
+                <Sliders className="w-3.5 h-3.5 text-indigo-600" />
+                ปรับแสง & Film Grain
+              </span>
+              {!isAdjustmentsDefault && (
+                <button
+                  type="button"
+                  onClick={() => onChangeAdjustments(DEFAULT_ADJUSTMENTS)}
+                  className="text-[11px] font-semibold text-indigo-600 hover:underline"
+                >
+                  รีเซ็ตค่า
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-2">
+              <label className="flex flex-col gap-1 text-[11px] font-medium text-slate-600">
+                <span className="flex justify-between">
+                  <span>ความสว่าง (Brightness)</span>
+                  <span className="font-mono text-slate-400">
+                    {Math.round(adjustments.brightness * 100)}%
+                  </span>
+                </span>
+                <input
+                  type="range"
+                  min={0.75}
+                  max={1.25}
+                  step={0.02}
+                  value={adjustments.brightness}
+                  onChange={(e) =>
+                    onChangeAdjustments({
+                      ...adjustments,
+                      brightness: Number(e.target.value),
+                    })
+                  }
+                  className="accent-indigo-600"
+                />
+              </label>
+
+              <label className="flex flex-col gap-1 text-[11px] font-medium text-slate-600">
+                <span className="flex justify-between">
+                  <span>คอนทราสต์ (Contrast)</span>
+                  <span className="font-mono text-slate-400">
+                    {Math.round(adjustments.contrast * 100)}%
+                  </span>
+                </span>
+                <input
+                  type="range"
+                  min={0.75}
+                  max={1.3}
+                  step={0.02}
+                  value={adjustments.contrast}
+                  onChange={(e) =>
+                    onChangeAdjustments({
+                      ...adjustments,
+                      contrast: Number(e.target.value),
+                    })
+                  }
+                  className="accent-indigo-600"
+                />
+              </label>
+
+              <label className="flex flex-col gap-1 text-[11px] font-medium text-slate-600">
+                <span className="flex justify-between">
+                  <span>อุณหภูมิสี (Warmth)</span>
+                  <span className="font-mono text-slate-400">
+                    {adjustments.warmth > 0
+                      ? `+${adjustments.warmth}`
+                      : adjustments.warmth}
+                  </span>
+                </span>
+                <input
+                  type="range"
+                  min={-24}
+                  max={24}
+                  step={2}
+                  value={adjustments.warmth}
+                  onChange={(e) =>
+                    onChangeAdjustments({
+                      ...adjustments,
+                      warmth: Number(e.target.value),
+                    })
+                  }
+                  className="accent-indigo-600"
+                />
+              </label>
+
+              <label className="flex flex-col gap-1 text-[11px] font-medium text-slate-600">
+                <span className="flex justify-between">
+                  <span>เกรนฟิล์ม (Film Grain)</span>
+                  <span className="font-mono text-slate-400">
+                    {adjustments.grain}
+                  </span>
+                </span>
+                <input
+                  type="range"
+                  min={0}
+                  max={28}
+                  step={2}
+                  value={adjustments.grain}
+                  onChange={(e) =>
+                    onChangeAdjustments({
+                      ...adjustments,
+                      grain: Number(e.target.value),
+                    })
+                  }
+                  className="accent-indigo-600"
+                />
+              </label>
+            </div>
+          </div>
         </div>
 
-        {/* 2. Frames + Custom BG Swatches */}
-        <div>
-          <h2 className="text-sm font-bold text-slate-800 flex items-center gap-2 mb-3">
+        {/* 2. Frames, Custom Colors & PNG Overlays */}
+        <div className="space-y-3">
+          <h2 className="text-sm font-bold text-slate-800 flex items-center gap-2">
             <ImageIcon className="w-4 h-4 text-indigo-600" />
-            2. เลือกรูปแบบกรอบรูป
+            2. กรอบรูป & กรอบซ้อนทับ (Overlay)
           </h2>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             {FRAMES.map((frame) => {
@@ -554,13 +1077,12 @@ export function StripEditor({
           </div>
 
           {selectedFrame.allowCustomBg && (
-            <div className="mt-3 flex flex-wrap items-center gap-2 bg-slate-50/80 px-3.5 py-2.5 rounded-xl border border-slate-200/70">
+            <div className="flex flex-wrap items-center gap-2 bg-slate-50/80 px-3.5 py-2.5 rounded-xl border border-slate-200/70">
               <span className="text-[11px] font-bold text-slate-500 mr-1">
                 สีพื้นกรอบ:
               </span>
               {CUSTOM_BG_SWATCHES.map((swatch) => {
-                const active =
-                  (customBg?.bg ?? selectedFrame.bg) === swatch.bg;
+                const active = (customBg?.bg ?? selectedFrame.bg) === swatch.bg;
                 return (
                   <button
                     key={swatch.label}
@@ -584,6 +1106,66 @@ export function StripEditor({
               })}
             </div>
           )}
+
+          {/* Overlay Themes & Custom PNG Upload */}
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500 mr-1">
+              <Layers className="w-3.5 h-3.5 text-indigo-600" />
+              Overlay:
+            </span>
+            {OVERLAY_PRESETS.map((ov) => {
+              const active = overlayId === ov.id && !customOverlayUrl;
+              return (
+                <button
+                  key={ov.id}
+                  type="button"
+                  onClick={() => {
+                    onChangeCustomOverlay(null);
+                    onSelectOverlay(ov.id);
+                  }}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition ${
+                    active
+                      ? "bg-indigo-600 text-white border-indigo-600"
+                      : "bg-white text-slate-600 border-slate-200 hover:border-indigo-300"
+                  }`}
+                >
+                  {ov.name}
+                </button>
+              );
+            })}
+
+            <button
+              type="button"
+              onClick={() => overlayInputRef.current?.click()}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition ${
+                customOverlayUrl
+                  ? "bg-emerald-600 text-white border-emerald-600"
+                  : "bg-white text-indigo-700 border-indigo-200 hover:bg-indigo-50"
+              }`}
+            >
+              <Upload className="w-3 h-3" />
+              {customOverlayUrl ? "เปลี่ยนกรอบ .PNG" : "อัปโหลดกรอบ .PNG"}
+            </button>
+
+            {customOverlayUrl && (
+              <button
+                type="button"
+                onClick={() => onChangeCustomOverlay(null)}
+                className="p-1 rounded-full text-rose-500 hover:bg-rose-50"
+                title="ลบกรอบ PNG ที่อัปโหลด"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+
+            <input
+              ref={overlayInputRef}
+              type="file"
+              accept="image/png,image/webp,image/svg+xml"
+              onChange={handleUploadCustomOverlay}
+              className="hidden"
+            />
+          </div>
         </div>
 
         {/* 3. Caption, Font & Date */}
@@ -638,14 +1220,40 @@ export function StripEditor({
           </div>
         </div>
 
-        {/* 4. Stickers */}
-        <div>
-          <div className="flex items-center justify-between mb-2.5">
-            <h2 className="text-sm font-bold text-slate-800 flex items-center gap-2">
-              <Smile className="w-4 h-4 text-indigo-600" />
-              4. สติกเกอร์ตกแต่ง
-            </h2>
-            {stickers.length > 0 && (
+        {/* 4. Stickers & Freehand Doodle Pen */}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
+              <button
+                type="button"
+                onClick={() => setDecorTab("stickers")}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                  decorTab === "stickers"
+                    ? "bg-white text-indigo-700 shadow-xs"
+                    : "text-slate-500 hover:text-slate-800"
+                }`}
+              >
+                <Smile className="w-3.5 h-3.5" />
+                สติกเกอร์ ({stickers.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDecorTab("draw");
+                  setSelectedStickerId(null);
+                }}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                  decorTab === "draw"
+                    ? "bg-white text-indigo-700 shadow-xs"
+                    : "text-slate-500 hover:text-slate-800"
+                }`}
+              >
+                <PenTool className="w-3.5 h-3.5" />
+                ปากกาวาด ({doodleStrokes.length})
+              </button>
+            </div>
+
+            {decorTab === "stickers" && stickers.length > 0 && (
               <button
                 type="button"
                 onClick={() => {
@@ -654,88 +1262,152 @@ export function StripEditor({
                 }}
                 className="text-xs font-semibold text-rose-600 hover:underline"
               >
-                ล้างสติกเกอร์ ({stickers.length})
+                ล้างสติกเกอร์
               </button>
+            )}
+
+            {decorTab === "draw" && doodleStrokes.length > 0 && (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChangeDoodleStrokes(doodleStrokes.slice(0, -1))
+                  }
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-indigo-700"
+                >
+                  <Undo2 className="w-3.5 h-3.5" />
+                  ย้อนกลับ
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeDoodleStrokes([])}
+                  className="text-xs font-semibold text-rose-600 hover:underline"
+                >
+                  ล้างเส้น
+                </button>
+              </div>
             )}
           </div>
 
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-            {STICKER_PRESETS.map((preset) => (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => addSticker(preset.emoji)}
-                className="shrink-0 w-10 h-10 rounded-xl border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-xl flex items-center justify-center transition active:scale-95"
-                title={`เพิ่มสติกเกอร์ ${preset.label}`}
-              >
-                {preset.emoji}
-              </button>
-            ))}
-          </div>
+          {decorTab === "stickers" ? (
+            <>
+              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+                {STICKER_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => addSticker(preset.emoji)}
+                    className="shrink-0 w-10 h-10 rounded-xl border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-xl flex items-center justify-center transition active:scale-95"
+                    title={`เพิ่มสติกเกอร์ ${preset.label}`}
+                  >
+                    {preset.emoji}
+                  </button>
+                ))}
+              </div>
 
-          {selectedSticker && (
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-indigo-50/70 border border-indigo-200/80">
-              <span className="text-xs font-bold text-indigo-900 flex items-center gap-1.5">
-                <span className="text-base">{selectedSticker.emoji}</span>
-                ปรับแต่งสติกเกอร์ที่เลือก
-              </span>
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() =>
-                    updateSelectedSticker({
-                      scale: clamp(selectedSticker.scale - 0.15, 0.5, 2.2),
-                    })
-                  }
-                  className="p-1.5 rounded-lg bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-100"
-                  title="ย่อขนาด"
-                >
-                  <Minus className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    updateSelectedSticker({
-                      scale: clamp(selectedSticker.scale + 0.15, 0.5, 2.2),
-                    })
-                  }
-                  className="p-1.5 rounded-lg bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-100"
-                  title="ขยายขนาด"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    updateSelectedSticker({
-                      rotation: selectedSticker.rotation - 15,
-                    })
-                  }
-                  className="p-1.5 rounded-lg bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-100"
-                  title="หมุนซ้าย"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    updateSelectedSticker({
-                      rotation: selectedSticker.rotation + 15,
-                    })
-                  }
-                  className="p-1.5 rounded-lg bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-100"
-                  title="หมุนขวา"
-                >
-                  <RotateCw className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={removeSelectedSticker}
-                  className="p-1.5 rounded-lg bg-white border border-rose-200 text-rose-600 hover:bg-rose-50"
-                  title="ลบสติกเกอร์นี้"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
+              {selectedSticker && (
+                <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-indigo-50/70 border border-indigo-200/80">
+                  <span className="text-xs font-bold text-indigo-900 flex items-center gap-1.5">
+                    <span className="text-base">{selectedSticker.emoji}</span>
+                    ปรับแต่งสติกเกอร์ที่เลือก
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateSelectedSticker({
+                          scale: clamp(selectedSticker.scale - 0.15, 0.5, 2.2),
+                        })
+                      }
+                      className="p-1.5 rounded-lg bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-100"
+                      title="ย่อขนาด"
+                    >
+                      <Minus className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateSelectedSticker({
+                          scale: clamp(selectedSticker.scale + 0.15, 0.5, 2.2),
+                        })
+                      }
+                      className="p-1.5 rounded-lg bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-100"
+                      title="ขยายขนาด"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateSelectedSticker({
+                          rotation: selectedSticker.rotation - 15,
+                        })
+                      }
+                      className="p-1.5 rounded-lg bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-100"
+                      title="หมุนซ้าย"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateSelectedSticker({
+                          rotation: selectedSticker.rotation + 15,
+                        })
+                      }
+                      className="p-1.5 rounded-lg bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-100"
+                      title="หมุนขวา"
+                    >
+                      <RotateCw className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={removeSelectedSticker}
+                      className="p-1.5 rounded-lg bg-white border border-rose-200 text-rose-600 hover:bg-rose-50"
+                      title="ลบสติกเกอร์นี้"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-bold text-slate-500">สี:</span>
+                {DOODLE_COLORS.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => setPenColor(c)}
+                    className={`w-6 h-6 rounded-full border transition ${
+                      penColor === c
+                        ? "ring-2 ring-indigo-600 ring-offset-2 border-slate-400"
+                        : "border-slate-300"
+                    }`}
+                    style={{ backgroundColor: c }}
+                  />
+                ))}
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="text-[11px] font-bold text-slate-500">
+                  ขนาด:
+                </span>
+                {DOODLE_WIDTHS.map((w) => (
+                  <button
+                    key={w.label}
+                    type="button"
+                    onClick={() => setPenWidth(w.value)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${
+                      penWidth === w.value
+                        ? "bg-indigo-600 text-white border-indigo-600"
+                        : "bg-white text-slate-600 border-slate-200"
+                    }`}
+                  >
+                    {w.label}
+                  </button>
+                ))}
               </div>
             </div>
           )}
@@ -743,6 +1415,12 @@ export function StripEditor({
 
         {/* 5. Export Actions */}
         <div className="flex flex-col gap-3 pt-4 border-t border-slate-100">
+          {videoError && (
+            <p className="text-xs font-semibold text-rose-600 bg-rose-50 px-3 py-2 rounded-xl border border-rose-200">
+              {videoError}
+            </p>
+          )}
+
           <div className="flex flex-col sm:flex-row gap-2.5">
             <button
               type="button"
@@ -782,30 +1460,52 @@ export function StripEditor({
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <button
+              type="button"
+              onClick={handlePrint4x6}
+              className="flex items-center justify-center gap-1.5 bg-white border border-slate-200 hover:bg-indigo-50 hover:border-indigo-200 text-slate-700 hover:text-indigo-700 font-bold py-2.5 px-3 rounded-xl transition text-xs"
+              title="จัดวาง 2 แถบบนกระดาษ 4×6 นิ้วพร้อมเส้นตัด"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              Print 4×6&quot;
+            </button>
+
+            {hasMotionFrames && (
+              <button
+                type="button"
+                onClick={handleExportVideo}
+                disabled={isExportingVideo}
+                className="flex items-center justify-center gap-1.5 bg-rose-50 border border-rose-200 hover:bg-rose-100 text-rose-700 font-bold py-2.5 px-3 rounded-xl transition text-xs disabled:opacity-50"
+              >
+                <Film className="w-3.5 h-3.5" />
+                {isExportingVideo ? "กำลังเรนเดอร์..." : "โหลด Video"}
+              </button>
+            )}
+
             <button
               type="button"
               onClick={handleShare}
-              className="flex items-center justify-center gap-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold py-3 px-4 rounded-2xl transition text-xs"
+              className="flex items-center justify-center gap-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold py-2.5 px-3 rounded-xl transition text-xs"
             >
-              <Share2 className="w-4 h-4" />
+              <Share2 className="w-3.5 h-3.5" />
               แชร์รูป
             </button>
 
             <button
               type="button"
               onClick={handleSaveHistory}
-              className="flex items-center justify-center gap-2 bg-white border border-slate-200 hover:bg-indigo-50 hover:border-indigo-200 text-slate-700 hover:text-indigo-700 font-bold py-3 px-4 rounded-2xl transition text-xs"
+              className="flex items-center justify-center gap-1.5 bg-white border border-slate-200 hover:bg-indigo-50 hover:border-indigo-200 text-slate-700 hover:text-indigo-700 font-bold py-2.5 px-3 rounded-xl transition text-xs"
             >
               {savedNotice ? (
                 <>
-                  <Check className="w-4 h-4 text-emerald-600" />
-                  บันทึกเข้าคลังแล้ว
+                  <Check className="w-3.5 h-3.5 text-emerald-600" />
+                  บันทึกแล้ว
                 </>
               ) : (
                 <>
-                  <BookmarkPlus className="w-4 h-4" />
-                  เก็บเข้าคลังภาพ
+                  <BookmarkPlus className="w-3.5 h-3.5" />
+                  เก็บเข้าคลัง
                 </>
               )}
             </button>
@@ -813,9 +1513,11 @@ export function StripEditor({
             <button
               type="button"
               onClick={onResetAll}
-              className="flex items-center justify-center gap-2 bg-white border border-slate-200 hover:bg-rose-50 hover:border-rose-200 text-slate-700 hover:text-rose-700 font-bold py-3 px-4 rounded-2xl transition text-xs"
+              className={`flex items-center justify-center gap-1.5 bg-white border border-slate-200 hover:bg-rose-50 hover:border-rose-200 text-slate-700 hover:text-rose-700 font-bold py-2.5 px-3 rounded-xl transition text-xs ${
+                hasMotionFrames ? "col-span-2 sm:col-span-4" : ""
+              }`}
             >
-              <RotateCcw className="w-4 h-4" />
+              <RotateCcw className="w-3.5 h-3.5" />
               ถ่ายใหม่ทั้งหมด
             </button>
           </div>

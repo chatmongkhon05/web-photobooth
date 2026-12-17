@@ -1,11 +1,16 @@
 import { applyFilterToCanvas } from "./filterPixels";
-import type {
-  AspectRatioMode,
-  FilterOption,
-  FontOption,
-  FrameOption,
-  LayoutId,
-  PlacedSticker,
+import {
+  DEFAULT_ADJUSTMENTS,
+  type AspectRatioMode,
+  type DoodleStroke,
+  type FilterOption,
+  type FontOption,
+  type FrameOption,
+  type ImageAdjustments,
+  type LayoutId,
+  type OverlayId,
+  type PlacedSticker,
+  type SlotCropOffset,
 } from "./presets";
 
 export interface SlotRect {
@@ -34,12 +39,18 @@ export interface RenderStripOptions {
   layoutId: LayoutId;
   aspectMode: AspectRatioMode;
   filter: FilterOption;
+  adjustments?: ImageAdjustments;
+  cropOffsets?: SlotCropOffset[];
   frame: FrameOption;
   customOverride?: CustomFrameOverride | null;
+  overlayId?: OverlayId;
+  customOverlayUrl?: string | null;
   caption: string;
   font: FontOption;
   showDate: boolean;
   stickers: PlacedSticker[];
+  doodleStrokes?: DoodleStroke[];
+  slotCache?: Map<string, HTMLCanvasElement>;
   mimeType?: "image/png" | "image/jpeg";
   quality?: number;
 }
@@ -226,57 +237,237 @@ function drawFramePattern(
   }
 }
 
-function drawCroppedFilteredImage(
-  ctx: CanvasRenderingContext2D,
+function getFilteredSlotCanvas(
+  src: string,
   img: HTMLImageElement,
   rect: SlotRect,
-  radius: number,
-  filter: FilterOption
-) {
+  filter: FilterOption,
+  adjustments: ImageAdjustments,
+  cropOffset: SlotCropOffset,
+  slotCache?: Map<string, HTMLCanvasElement>
+): HTMLCanvasElement | null {
+  const targetW = Math.round(rect.width);
+  const targetH = Math.round(rect.height);
+  const cacheKey = `${src.slice(0, 64)}_${src.length}_${targetW}x${targetH}_${filter.id}_${adjustments.brightness}_${adjustments.contrast}_${adjustments.warmth}_${adjustments.grain}_${cropOffset.x}_${cropOffset.y}`;
+
+  const cached = slotCache?.get(cacheKey);
+  if (cached) return cached;
+
   const imgRatio = img.width / img.height;
   const targetRatio = rect.width / rect.height;
 
-  let sx = 0;
-  let sy = 0;
   let sWidth = img.width;
   let sHeight = img.height;
 
   if (imgRatio > targetRatio) {
     sWidth = img.height * targetRatio;
-    sx = (img.width - sWidth) / 2;
   } else if (imgRatio < targetRatio) {
     sHeight = img.width / targetRatio;
-    sy = (img.height - sHeight) / 2;
   }
 
-  // Render slot into an isolated offscreen canvas first, then apply pixel filter
-  // so every browser (including iOS Safari) gets identical color output.
+  // Give slight headroom when panning so offset works even on matching ratios
+  if (cropOffset.x !== 0 || cropOffset.y !== 0) {
+    sWidth *= 0.88;
+    sHeight *= 0.88;
+  }
+
+  const maxShiftX = Math.max(0, (img.width - sWidth) / 2);
+  const maxShiftY = Math.max(0, (img.height - sHeight) / 2);
+  const sx = (img.width - sWidth) / 2 - cropOffset.x * maxShiftX;
+  const sy = (img.height - sHeight) / 2 - cropOffset.y * maxShiftY;
+
   const offscreen = document.createElement("canvas");
-  offscreen.width = Math.round(rect.width);
-  offscreen.height = Math.round(rect.height);
+  offscreen.width = targetW;
+  offscreen.height = targetH;
   const offCtx = offscreen.getContext("2d");
-  if (!offCtx) return;
+  if (!offCtx) return null;
 
-  offCtx.drawImage(
-    img,
-    sx,
-    sy,
-    sWidth,
-    sHeight,
-    0,
-    0,
-    offscreen.width,
-    offscreen.height
-  );
+  offCtx.drawImage(img, sx, sy, sWidth, sHeight, 0, 0, targetW, targetH);
+  applyFilterToCanvas(offCtx, targetW, targetH, filter.pixel, adjustments);
 
-  applyFilterToCanvas(offCtx, offscreen.width, offscreen.height, filter.pixel);
+  if (slotCache) {
+    // Cap cache size to prevent unbounded memory growth during a long session
+    if (slotCache.size > 48) {
+      slotCache.clear();
+    }
+    slotCache.set(cacheKey, offscreen);
+  }
+
+  return offscreen;
+}
+
+function drawBuiltInOverlay(
+  ctx: CanvasRenderingContext2D,
+  overlayId: OverlayId,
+  geometry: LayoutGeometry,
+  accentColor: string,
+  textColor: string
+) {
+  if (overlayId === "none") return;
+  const { canvasWidth: w, canvasHeight: h, slots } = geometry;
 
   ctx.save();
-  ctx.beginPath();
-  ctx.roundRect(rect.x, rect.y, rect.width, rect.height, radius);
-  ctx.clip();
-  ctx.drawImage(offscreen, rect.x, rect.y, rect.width, rect.height);
+  if (overlayId === "magazine") {
+    // Top editorial header & thin outer magazine border
+    ctx.strokeStyle = textColor;
+    ctx.globalAlpha = 0.35;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(14, 14, w - 28, h - 28);
+
+    ctx.globalAlpha = 0.9;
+    ctx.fillStyle = accentColor;
+    ctx.fillRect(26, 20, 128, 22);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "700 11px monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("ISSUE NO. 01", 90, 31);
+
+    ctx.fillStyle = textColor;
+    ctx.globalAlpha = 0.65;
+    ctx.textAlign = "right";
+    ctx.fillText("ATELIER EDITION", w - 26, 31);
+  } else if (overlayId === "washi-tape") {
+    // Diagonal translucent masking tapes on the corners of each photo slot
+    slots.forEach((slot, idx) => {
+      const corners =
+        idx % 2 === 0
+          ? [
+              { x: slot.x + 14, y: slot.y + 4, angle: -0.45, color: "rgba(251, 191, 36, 0.55)" },
+              {
+                x: slot.x + slot.width - 14,
+                y: slot.y + slot.height - 4,
+                angle: -0.45,
+                color: "rgba(129, 140, 248, 0.52)",
+              },
+            ]
+          : [
+              {
+                x: slot.x + slot.width - 14,
+                y: slot.y + 4,
+                angle: 0.45,
+                color: "rgba(244, 114, 182, 0.5)",
+              },
+              {
+                x: slot.x + 14,
+                y: slot.y + slot.height - 4,
+                angle: 0.45,
+                color: "rgba(56, 189, 248, 0.5)",
+              },
+            ];
+
+      corners.forEach((t) => {
+        ctx.save();
+        ctx.translate(t.x, t.y);
+        ctx.rotate(t.angle);
+        ctx.fillStyle = t.color;
+        ctx.fillRect(-34, -9, 68, 18);
+        ctx.restore();
+      });
+    });
+  } else if (overlayId === "y2k-hud") {
+    // Retro camcorder REC indicator + viewfinder brackets on each photo
+    slots.forEach((slot, idx) => {
+      ctx.save();
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.8)";
+      ctx.lineWidth = 2;
+      const m = 14;
+      const b = 16;
+
+      // 4 corner brackets
+      ctx.beginPath();
+      ctx.moveTo(slot.x + m, slot.y + m + b);
+      ctx.lineTo(slot.x + m, slot.y + m);
+      ctx.lineTo(slot.x + m + b, slot.y + m);
+
+      ctx.moveTo(slot.x + slot.width - m - b, slot.y + m);
+      ctx.lineTo(slot.x + slot.width - m, slot.y + m);
+      ctx.lineTo(slot.x + slot.width - m, slot.y + m + b);
+
+      ctx.moveTo(slot.x + m, slot.y + slot.height - m - b);
+      ctx.lineTo(slot.x + m, slot.y + slot.height - m);
+      ctx.lineTo(slot.x + m + b, slot.y + slot.height - m);
+
+      ctx.moveTo(slot.x + slot.width - m - b, slot.y + slot.height - m);
+      ctx.lineTo(slot.x + slot.width - m, slot.y + slot.height - m);
+      ctx.lineTo(slot.x + slot.width - m, slot.y + slot.height - m - b);
+      ctx.stroke();
+
+      if (idx === 0) {
+        ctx.fillStyle = "#ef4444";
+        ctx.beginPath();
+        ctx.arc(slot.x + 28, slot.y + 30, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "rgba(255,255,255,0.9)";
+        ctx.font = "700 12px monospace";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText("REC", slot.x + 39, slot.y + 30);
+      }
+
+      ctx.fillStyle = "rgba(255,255,255,0.75)";
+      ctx.font = "600 11px monospace";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "bottom";
+      ctx.fillText(`00:0${idx + 1}:14`, slot.x + slot.width - 18, slot.y + slot.height - 16);
+      ctx.restore();
+    });
+  } else if (overlayId === "coquette") {
+    // Delicate inner border + ribbon bow accents
+    ctx.strokeStyle = accentColor;
+    ctx.globalAlpha = 0.45;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    ctx.roundRect(16, 16, w - 32, h - 32, 18);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.globalAlpha = 0.95;
+    ctx.font = '26px "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("🎀", 30, 30);
+    ctx.fillText("🎀", w - 30, 30);
+  }
   ctx.restore();
+}
+
+function drawDoodleStrokes(
+  ctx: CanvasRenderingContext2D,
+  strokes: DoodleStroke[],
+  width: number,
+  height: number
+) {
+  if (strokes.length === 0) return;
+  const scaleFactor = width / 600;
+
+  for (const stroke of strokes) {
+    if (stroke.points.length < 2) continue;
+    ctx.save();
+    ctx.strokeStyle = stroke.color;
+    ctx.lineWidth = Math.max(1.5, stroke.width * scaleFactor);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    ctx.beginPath();
+    ctx.moveTo(stroke.points[0].x * width, stroke.points[0].y * height);
+    for (let i = 1; i < stroke.points.length - 1; i++) {
+      const xc = ((stroke.points[i].x + stroke.points[i + 1].x) / 2) * width;
+      const yc = ((stroke.points[i].y + stroke.points[i + 1].y) / 2) * height;
+      ctx.quadraticCurveTo(
+        stroke.points[i].x * width,
+        stroke.points[i].y * height,
+        xc,
+        yc
+      );
+    }
+    const last = stroke.points[stroke.points.length - 1];
+    ctx.lineTo(last.x * width, last.y * height);
+    ctx.stroke();
+    ctx.restore();
+  }
 }
 
 function resolveCanvasFontFamily(font: FontOption): string {
@@ -310,6 +501,9 @@ export async function renderPhotoboothStrip(
   canvas.width = geometry.canvasWidth;
   canvas.height = geometry.canvasHeight;
 
+  const adjustments = options.adjustments ?? DEFAULT_ADJUSTMENTS;
+  const cropOffsets = options.cropOffsets ?? [];
+
   const activeBg =
     options.frame.allowCustomBg && options.customOverride
       ? options.customOverride.bg
@@ -334,16 +528,35 @@ export async function renderPhotoboothStrip(
   const loadedImgs = await Promise.all(options.photos.map(loadImage));
 
   geometry.slots.forEach((slot, index) => {
+    const src = options.photos[index % options.photos.length];
     const img = loadedImgs[index % loadedImgs.length];
-    if (!img) return;
+    if (!img || !src) return;
 
-    drawCroppedFilteredImage(
-      ctx,
+    const offset = cropOffsets[index] ?? { x: 0, y: 0 };
+    const slotCanvas = getFilteredSlotCanvas(
+      src,
       img,
       slot,
-      geometry.borderRadius,
-      options.filter
+      options.filter,
+      adjustments,
+      offset,
+      options.slotCache
     );
+
+    if (slotCanvas) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(
+        slot.x,
+        slot.y,
+        slot.width,
+        slot.height,
+        geometry.borderRadius
+      );
+      ctx.clip();
+      ctx.drawImage(slotCanvas, slot.x, slot.y, slot.width, slot.height);
+      ctx.restore();
+    }
 
     ctx.save();
     ctx.strokeStyle =
@@ -362,6 +575,31 @@ export async function renderPhotoboothStrip(
     ctx.stroke();
     ctx.restore();
   });
+
+  // Built-in vector overlay
+  drawBuiltInOverlay(
+    ctx,
+    options.overlayId ?? "none",
+    geometry,
+    activeAccent,
+    activeText
+  );
+
+  // User-uploaded transparent PNG frame overlay
+  if (options.customOverlayUrl) {
+    try {
+      const overlayImg = await loadImage(options.customOverlayUrl);
+      ctx.drawImage(
+        overlayImg,
+        0,
+        0,
+        geometry.canvasWidth,
+        geometry.canvasHeight
+      );
+    } catch {
+      // Ignore malformed overlay image
+    }
+  }
 
   // Footer accent line + caption + optional date stamp
   const centerX = geometry.canvasWidth / 2;
@@ -387,7 +625,11 @@ export async function renderPhotoboothStrip(
   ctx.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(displayCaption, centerX, options.showDate ? textBaseY + 2 : textBaseY + 12);
+  ctx.fillText(
+    displayCaption,
+    centerX,
+    options.showDate ? textBaseY + 2 : textBaseY + 12
+  );
 
   if (options.showDate) {
     ctx.globalAlpha = 0.65;
@@ -399,14 +641,24 @@ export async function renderPhotoboothStrip(
     });
     const shotLabel = String(geometry.slots.length).padStart(2, "0");
     ctx.fillText(
-      `${dateStr}  •  ${shotLabel} ${geometry.slots.length === 1 ? "EXPOSURE" : "EXPOSURES"}`,
+      `${dateStr}  •  ${shotLabel} ${
+        geometry.slots.length === 1 ? "EXPOSURE" : "EXPOSURES"
+      }`,
       centerX,
       textBaseY + 36
     );
   }
   ctx.restore();
 
-  // Render stickers on top using normalized coordinates
+  // Freehand doodle strokes
+  drawDoodleStrokes(
+    ctx,
+    options.doodleStrokes ?? [],
+    geometry.canvasWidth,
+    geometry.canvasHeight
+  );
+
+  // Stickers
   for (const sticker of options.stickers) {
     ctx.save();
     const px = sticker.x * geometry.canvasWidth;
@@ -428,4 +680,176 @@ export async function renderPhotoboothStrip(
     options.mimeType ?? "image/png",
     options.quality ?? 0.94
   );
+}
+
+/**
+ * Compose a 4x6 inch (1200x1800px at 300 DPI) print-ready sheet.
+ * Strip layouts are duplicated 2-up side-by-side with a center cut guide.
+ */
+export async function renderPrintSheet4x6(
+  canvas: HTMLCanvasElement,
+  stripDataUrl: string,
+  layoutId: LayoutId
+): Promise<string> {
+  const sheetW = 1200;
+  const sheetH = 1800;
+  canvas.width = sheetW;
+  canvas.height = sheetH;
+
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas 2D context not available");
+
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, sheetW, sheetH);
+
+  const stripImg = await loadImage(stripDataUrl);
+  const isTwoUp = layoutId === "strip-3" || layoutId === "strip-4";
+
+  if (isTwoUp) {
+    const colW = sheetW / 2;
+    const marginY = 60;
+    const maxH = sheetH - marginY * 2;
+    const maxW = colW - 64;
+    const ratio = stripImg.width / stripImg.height;
+    let drawH = maxH;
+    let drawW = drawH * ratio;
+    if (drawW > maxW) {
+      drawW = maxW;
+      drawH = drawW / ratio;
+    }
+
+    const y = (sheetH - drawH) / 2;
+    const leftX = (colW - drawW) / 2;
+    const rightX = colW + (colW - drawW) / 2;
+
+    ctx.drawImage(stripImg, leftX, y, drawW, drawH);
+    ctx.drawImage(stripImg, rightX, y, drawW, drawH);
+
+    // Center dashed cut guide
+    ctx.save();
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([12, 10]);
+    ctx.beginPath();
+    ctx.moveTo(sheetW / 2, 24);
+    ctx.lineTo(sheetW / 2, sheetH - 24);
+    ctx.stroke();
+    ctx.restore();
+  } else {
+    const margin = 80;
+    const maxW = sheetW - margin * 2;
+    const maxH = sheetH - margin * 2;
+    const ratio = stripImg.width / stripImg.height;
+    let drawW = maxW;
+    let drawH = drawW / ratio;
+    if (drawH > maxH) {
+      drawH = maxH;
+      drawW = drawH * ratio;
+    }
+    ctx.drawImage(
+      stripImg,
+      (sheetW - drawW) / 2,
+      (sheetH - drawH) / 2,
+      drawW,
+      drawH
+    );
+  }
+
+  return canvas.toDataURL("image/png");
+}
+
+/**
+ * Render an animated Live Motion Strip video looping through burst frames.
+ */
+export async function exportLiveMotionVideo(
+  options: Omit<RenderStripOptions, "photos" | "slotCache">,
+  burstFramesBySlot: string[][],
+  fallbackPhotos: string[]
+): Promise<{ blob: Blob; extension: "mp4" | "webm" }> {
+  if (typeof MediaRecorder === "undefined") {
+    throw new Error("เบราว์เซอร์นี้ไม่รองรับการบันทึกวิดีโอ");
+  }
+
+  const canvas = document.createElement("canvas");
+  if (typeof canvas.captureStream !== "function") {
+    throw new Error("เบราว์เซอร์นี้ไม่รองรับ Canvas captureStream");
+  }
+
+  const preferredMimes: Array<{ mime: string; ext: "mp4" | "webm" }> = [
+    { mime: "video/mp4", ext: "mp4" },
+    { mime: "video/webm;codecs=vp9", ext: "webm" },
+    { mime: "video/webm", ext: "webm" },
+  ];
+  const chosen = preferredMimes.find((m) =>
+    MediaRecorder.isTypeSupported(m.mime)
+  );
+  if (!chosen) {
+    throw new Error("ไม่พบรูปแบบวิดีโอที่เบราว์เซอร์รองรับ");
+  }
+
+  const maxFrames = Math.max(
+    1,
+    ...burstFramesBySlot.map((arr) => arr?.length ?? 0)
+  );
+  // Pre-render each frame index into a DataURL / Image so playback timing is rock steady
+  const frameCount = Math.max(maxFrames, 1);
+  const renderedFrames: HTMLCanvasElement[] = [];
+  const slotCache = new Map<string, HTMLCanvasElement>();
+
+  for (let f = 0; f < frameCount; f++) {
+    const framePhotos = fallbackPhotos.map((fallback, slotIdx) => {
+      const burst = burstFramesBySlot[slotIdx];
+      if (!burst || burst.length === 0) return fallback;
+      return burst[f % burst.length];
+    });
+
+    const off = document.createElement("canvas");
+    await renderPhotoboothStrip(off, {
+      ...options,
+      photos: framePhotos,
+      slotCache,
+    });
+    renderedFrames.push(off);
+  }
+
+  const first = renderedFrames[0];
+  canvas.width = first.width;
+  canvas.height = first.height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas context error");
+
+  ctx.drawImage(first, 0, 0);
+
+  const stream = canvas.captureStream(8);
+  const recorder = new MediaRecorder(stream, {
+    mimeType: chosen.mime,
+    videoBitsPerSecond: 3_500_000,
+  });
+
+  const chunks: BlobPart[] = [];
+  recorder.ondataavailable = (ev) => {
+    if (ev.data.size > 0) chunks.push(ev.data);
+  };
+
+  const done = new Promise<Blob>((resolve) => {
+    recorder.onstop = () => {
+      resolve(new Blob(chunks, { type: chosen.mime }));
+    };
+  });
+
+  recorder.start();
+
+  // Loop 3 times at ~125ms per frame (~2.4s video)
+  const totalSteps = frameCount * 3;
+  for (let step = 0; step < totalSteps; step++) {
+    const frameCanvas = renderedFrames[step % frameCount];
+    ctx.drawImage(frameCanvas, 0, 0);
+    await new Promise((r) => setTimeout(r, 130));
+  }
+
+  recorder.stop();
+  const blob = await done;
+  stream.getTracks().forEach((t) => t.stop());
+
+  return { blob, extension: chosen.ext };
 }
