@@ -129,10 +129,10 @@ export function CameraViewfinder({
         </div>
 
         {/* Status & Camera Controls */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 sm:pb-3.5 px-0.5 sm:px-1">
-          <div className="flex items-center gap-1.5 sm:gap-2">
+        <div className="flex items-center justify-between gap-1.5 sm:gap-2 pb-2.5 sm:pb-3.5 px-0.5 sm:px-1">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 whitespace-nowrap">
             <span
-              className={`w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full ${
+              className={`w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full shrink-0 ${
                 isCapturing
                   ? "bg-rose-500 animate-ping"
                   : hasCamera
@@ -151,16 +151,16 @@ export function CameraViewfinder({
             </span>
           </div>
 
-          <div className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar">
+          <div className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar min-w-0 py-0.5">
             <button
               type="button"
               onClick={onToggleAspectMode}
               disabled={isCapturing}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition disabled:opacity-40"
+              className="shrink-0 whitespace-nowrap inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition disabled:opacity-40"
               title="สลับสัดส่วนแนวตั้ง / แนวนอน"
             >
               <Smartphone
-                className={`w-3.5 h-3.5 transition-transform ${
+                className={`w-3.5 h-3.5 shrink-0 transition-transform ${
                   aspectMode === "landscape" ? "rotate-90" : ""
                 }`}
               />
@@ -170,7 +170,7 @@ export function CameraViewfinder({
             <button
               type="button"
               onClick={onToggleGrid}
-              className={`p-2 rounded-lg text-xs font-semibold transition ${
+              className={`shrink-0 p-1.5 sm:p-2 rounded-lg text-xs font-semibold transition ${
                 showGrid
                   ? "bg-indigo-100/80 text-indigo-700"
                   : "text-slate-500 hover:bg-slate-100"
@@ -183,7 +183,7 @@ export function CameraViewfinder({
             <button
               type="button"
               onClick={onToggleMirror}
-              className={`p-2 rounded-lg text-xs font-semibold transition ${
+              className={`shrink-0 p-1.5 sm:p-2 rounded-lg text-xs font-semibold transition ${
                 isMirrored
                   ? "bg-indigo-100/80 text-indigo-700"
                   : "text-slate-500 hover:bg-slate-100"
@@ -197,14 +197,14 @@ export function CameraViewfinder({
               type="button"
               onClick={onCycleZoom}
               disabled={isCapturing || !hasCamera}
-              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold transition ${
+              className={`shrink-0 whitespace-nowrap min-w-[54px] sm:min-w-[60px] inline-flex items-center justify-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold tabular-nums transition ${
                 zoom > 1
                   ? "bg-indigo-100/80 text-indigo-700"
                   : "bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-600"
               } disabled:opacity-40`}
               title="ซูมดิจิทัล (1x / 1.25x / 1.5x)"
             >
-              <ZoomIn className="w-3.5 h-3.5" />
+              <ZoomIn className="w-3.5 h-3.5 shrink-0" />
               {zoom}×
             </button>
 
@@ -212,10 +212,10 @@ export function CameraViewfinder({
               type="button"
               onClick={onCycleTimer}
               disabled={isCapturing}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-600 transition disabled:opacity-40"
+              className="shrink-0 whitespace-nowrap min-w-[46px] sm:min-w-[52px] inline-flex items-center justify-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold tabular-nums bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-600 transition disabled:opacity-40"
               title="เปลี่ยนเวลานับถอยหลัง (3s / 5s / 10s)"
             >
-              <Timer className="w-3.5 h-3.5" />
+              <Timer className="w-3.5 h-3.5 shrink-0" />
               {timerSeconds}s
             </button>
           </div>
