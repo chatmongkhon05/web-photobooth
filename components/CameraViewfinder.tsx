@@ -23,6 +23,7 @@ import {
 interface CameraViewfinderProps {
   videoRef: React.RefObject<HTMLVideoElement | null>;
   hasCamera: boolean;
+  facingMode: "user" | "environment";
   isCapturing: boolean;
   countdown: number | null;
   aspectMode: AspectRatioMode;
@@ -48,6 +49,7 @@ interface CameraViewfinderProps {
 export function CameraViewfinder({
   videoRef,
   hasCamera,
+  facingMode,
   isCapturing,
   countdown,
   aspectMode,
@@ -130,7 +132,9 @@ export function CameraViewfinder({
                 ? "Recording"
                 : retakeSlot !== null
                 ? `Retake • 0${retakeSlot + 1}`
-                : "Live"}
+                : facingMode === "environment"
+                ? "กล้องหลัง"
+                : "กล้องหน้า"}
             </span>
           </div>
 

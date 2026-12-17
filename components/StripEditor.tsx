@@ -59,7 +59,9 @@ import {
   type OverlayId,
   type PlacedSticker,
   type SlotCropOffset,
+  type StickerPreset,
 } from "@/lib/photobooth/presets";
+import { KittyBadge } from "@/components/StudioMascots";
 import {
   exportLiveMotionVideo,
   getLayoutGeometry,
@@ -109,14 +111,15 @@ function clamp(val: number, min: number, max: number) {
 }
 
 let stickerSeq = 0;
-function createPlacedSticker(emoji: string): PlacedSticker {
+function createPlacedSticker(preset: StickerPreset): PlacedSticker {
   stickerSeq += 1;
   const jitterX = (((stickerSeq * 37) % 17) - 8) * 0.01;
   const jitterY = (((stickerSeq * 53) % 17) - 8) * 0.01;
   const angle = ((stickerSeq * 29) % 21) - 10;
   return {
     id: `stk-${stickerSeq}-${Math.random().toString(36).slice(2, 6)}`,
-    emoji,
+    emoji: preset.emoji,
+    svgDataUrl: preset.svgDataUrl,
     x: clamp(0.5 + jitterX, 0.12, 0.88),
     y: clamp(0.5 + jitterY, 0.12, 0.88),
     scale: 1,
@@ -485,9 +488,9 @@ export function StripEditor({
     reader.readAsDataURL(file);
   };
 
-  const addSticker = (emoji: string) => {
+  const addSticker = (preset: StickerPreset) => {
     setDecorTab("stickers");
-    const next = createPlacedSticker(emoji);
+    const next = createPlacedSticker(preset);
     onChangeStickers([...stickers, next]);
     setSelectedStickerId(next.id);
   };
@@ -596,7 +599,8 @@ export function StripEditor({
       {/* Left: Interactive Print Preview (sticky compact bar on mobile, expandable for stickers/draw) */}
       <div className="lg:col-span-5 sticky top-14 sm:top-16 lg:top-24 z-20 flex flex-col items-center bg-[#fcfdfd]/95 lg:bg-[#fcfdfd] backdrop-blur-md p-3.5 sm:p-6 lg:p-8 rounded-2xl sm:rounded-[2rem] border border-slate-200/80 shadow-lg shadow-slate-900/[0.05]">
         <div className="w-full flex items-center justify-between gap-2 mb-2.5 sm:mb-4">
-          <span className="text-[11px] sm:text-xs font-bold uppercase tracking-widest text-slate-400">
+          <span className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-bold uppercase tracking-widest text-slate-400">
+            <KittyBadge className="w-6 h-6" />
             Preview
           </span>
 
@@ -738,7 +742,20 @@ export function StripEditor({
                     }`}
                     title="ลากเพื่อย้ายตำแหน่งสติกเกอร์"
                   >
-                    <span className="drop-shadow-md block">{stk.emoji}</span>
+                    {stk.svgDataUrl ? (
+                      <img
+                        src={stk.svgDataUrl}
+                        alt={stk.emoji}
+                        draggable={false}
+                        style={{
+                          width: `${Math.round(pxSize * 1.18)}px`,
+                          height: `${Math.round(pxSize * 1.18)}px`,
+                        }}
+                        className="drop-shadow-md block pointer-events-none select-none"
+                      />
+                    ) : (
+                      <span className="drop-shadow-md block">{stk.emoji}</span>
+                    )}
                   </button>
                 );
               })}
@@ -1323,11 +1340,19 @@ export function StripEditor({
                   <button
                     key={preset.id}
                     type="button"
-                    onClick={() => addSticker(preset.emoji)}
-                    className="shrink-0 w-10 h-10 rounded-xl border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-xl flex items-center justify-center transition active:scale-95"
+                    onClick={() => addSticker(preset)}
+                    className="shrink-0 w-11 h-11 rounded-2xl border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-xl flex items-center justify-center transition active:scale-95 shadow-2xs"
                     title={`เพิ่มสติกเกอร์ ${preset.label}`}
                   >
-                    {preset.emoji}
+                    {preset.svgDataUrl ? (
+                      <img
+                        src={preset.svgDataUrl}
+                        alt={preset.label}
+                        className="w-8 h-8 object-contain"
+                      />
+                    ) : (
+                      preset.emoji
+                    )}
                   </button>
                 ))}
               </div>
@@ -1335,7 +1360,15 @@ export function StripEditor({
               {selectedSticker && (
                 <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-indigo-50/70 border border-indigo-200/80">
                   <span className="text-xs font-bold text-indigo-900 flex items-center gap-1.5">
-                    <span className="text-base">{selectedSticker.emoji}</span>
+                    {selectedSticker.svgDataUrl ? (
+                      <img
+                        src={selectedSticker.svgDataUrl}
+                        alt={selectedSticker.emoji}
+                        className="w-5 h-5 object-contain"
+                      />
+                    ) : (
+                      <span className="text-base">{selectedSticker.emoji}</span>
+                    )}
                     ปรับแต่งสติกเกอร์ที่เลือก
                   </span>
                   <div className="flex items-center gap-1">

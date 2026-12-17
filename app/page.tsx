@@ -6,6 +6,10 @@ import { ExposureSidebar } from "@/components/ExposureSidebar";
 import { HistoryDrawer } from "@/components/HistoryDrawer";
 import { Navbar } from "@/components/Navbar";
 import { StripEditor } from "@/components/StripEditor";
+import {
+  StudioHeroBanner,
+  type MascotMood,
+} from "@/components/StudioMascots";
 import { playCountdownTick, playShutterSound } from "@/lib/photobooth/audio";
 import {
   CAPTION_FONTS,
@@ -133,6 +137,14 @@ export default function PhotoboothPage() {
         }
         streamRef.current = newStream;
         setHasCamera(true);
+        const trackFacing = newStream
+          .getVideoTracks()[0]
+          ?.getSettings?.().facingMode;
+        if (trackFacing === "environment") {
+          setIsMirrored(false);
+        } else if (trackFacing === "user") {
+          setIsMirrored(true);
+        }
         if (videoRef.current) {
           videoRef.current.srcObject = newStream;
         }
@@ -489,6 +501,23 @@ export default function PhotoboothPage() {
     setHistoryOpen(false);
   };
 
+  const handleSwitchCamera = () => {
+    const nextFacing = facingMode === "user" ? "environment" : "user";
+    setFacingMode(nextFacing);
+    setIsMirrored(nextFacing === "user");
+  };
+
+  const mascotMood: MascotMood =
+    viewMode === "editor"
+      ? "editor"
+      : countdown !== null
+      ? "countdown"
+      : isCapturing
+      ? "capturing"
+      : retakeSlot !== null
+      ? "retake"
+      : "idle";
+
   return (
     <div className="min-h-dvh bg-calm-studio text-slate-800 flex flex-col">
       {flash && (
@@ -507,11 +536,21 @@ export default function PhotoboothPage() {
       />
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 pt-3 pb-28 sm:py-6 lg:py-8 flex flex-col justify-start lg:justify-center">
+        <StudioHeroBanner
+          viewMode={viewMode}
+          mood={mascotMood}
+          countdown={countdown}
+          shotCount={activeLayout.shotCount}
+          filledCount={Math.min(photos.length, activeLayout.shotCount)}
+          retakeSlot={retakeSlot}
+        />
+
         {viewMode === "camera" ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
             <CameraViewfinder
               videoRef={videoRef}
               hasCamera={hasCamera}
+              facingMode={facingMode}
               isCapturing={isCapturing}
               countdown={countdown}
               aspectMode={aspectMode}
@@ -564,11 +603,7 @@ export default function PhotoboothPage() {
               hasCamera={hasCamera}
               retakeSlot={retakeSlot}
               onStartCapture={startPhotoboothSession}
-              onSwitchCamera={() =>
-                setFacingMode((prev) =>
-                  prev === "user" ? "environment" : "user"
-                )
-              }
+              onSwitchCamera={handleSwitchCamera}
               onTriggerUpload={() => fileInputRef.current?.click()}
               onRetakeSlot={handleRetakeSlotFromSidebar}
               onSwapSlots={handleSwapSlots}

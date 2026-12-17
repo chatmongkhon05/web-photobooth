@@ -2,11 +2,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { applyPixelFilterToBuffer } from "./filterPixels";
 import {
+  CARTOON_STICKER_PRESETS,
   DEFAULT_ADJUSTMENTS,
   FILTERS,
   FRAMES,
   LAYOUTS,
   OVERLAY_PRESETS,
+  STICKER_PRESETS,
 } from "./presets";
 import { getLayoutGeometry } from "./renderer";
 
@@ -70,4 +72,8 @@ test("preset collections have unique ids", () => {
   assertUnique(FILTERS.map((f) => f.id));
   assertUnique(FRAMES.map((f) => f.id));
   assertUnique(OVERLAY_PRESETS.map((o) => o.id));
+  assertUnique(STICKER_PRESETS.map((s) => s.id));
+  for (const c of CARTOON_STICKER_PRESETS) {
+    assert.ok(c.svgDataUrl?.startsWith("data:image/svg+xml;utf8,"));
+  }
 });

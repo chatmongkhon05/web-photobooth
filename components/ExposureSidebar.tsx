@@ -15,6 +15,7 @@ import type {
   FilterOption,
   LayoutOption,
 } from "@/lib/photobooth/presets";
+import { KittyBadge } from "@/components/StudioMascots";
 
 interface ExposureSidebarProps {
   activeLayout: LayoutOption;
@@ -76,7 +77,8 @@ export function ExposureSidebar({
     <div className="lg:col-span-4 flex flex-col gap-4 lg:gap-5">
       <div className="bg-[#fcfdfd] rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 shadow-lg shadow-slate-900/[0.04] border border-slate-200/80">
         <div className="flex items-center justify-between mb-2.5 sm:mb-3.5">
-          <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-500">
+            <KittyBadge className="w-6 h-6" />
             Exposure Strip
           </span>
           <div className="flex items-center gap-2">

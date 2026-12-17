@@ -414,7 +414,7 @@ function drawBuiltInOverlay(
       ctx.restore();
     });
   } else if (overlayId === "coquette") {
-    // Delicate inner border + ribbon bow accents
+    // Delicate inner border + crisp vector ribbon bow accents
     ctx.strokeStyle = accentColor;
     ctx.globalAlpha = 0.45;
     ctx.lineWidth = 2;
@@ -424,12 +424,29 @@ function drawBuiltInOverlay(
     ctx.stroke();
     ctx.setLineDash([]);
 
-    ctx.globalAlpha = 0.95;
-    ctx.font = '26px "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("🎀", 30, 30);
-    ctx.fillText("🎀", w - 30, 30);
+    ctx.globalAlpha = 1;
+    [32, w - 32].forEach((bx) => {
+      const by = 30;
+      ctx.save();
+      ctx.translate(bx, by);
+      ctx.fillStyle = "#f472b6";
+      ctx.strokeStyle = "#831843";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.bezierCurveTo(-8, -10, -18, -8, -14, 3);
+      ctx.bezierCurveTo(-11, 10, -3, 6, 0, 2);
+      ctx.bezierCurveTo(3, 6, 11, 10, 14, 3);
+      ctx.bezierCurveTo(18, -8, 8, -10, 0, 0);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 1, 4, 0, Math.PI * 2);
+      ctx.fillStyle = "#fbcfe8";
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    });
   }
   ctx.restore();
 }
@@ -658,21 +675,49 @@ export async function renderPhotoboothStrip(
     geometry.canvasHeight
   );
 
-  // Stickers
+  // Stickers (preload SVG vector stickers; reset alpha & fillStyle so emoji stickers are never faint)
+  const stickerImgMap = new Map<string, HTMLImageElement>();
+  const svgStickers = options.stickers.filter((s) => Boolean(s.svgDataUrl));
+  if (svgStickers.length > 0) {
+    await Promise.all(
+      svgStickers.map(async (s) => {
+        if (!s.svgDataUrl || stickerImgMap.has(s.svgDataUrl)) return;
+        try {
+          const img = await loadImage(s.svgDataUrl);
+          stickerImgMap.set(s.svgDataUrl, img);
+        } catch {
+          // Fallback to emoji text if SVG image load fails
+        }
+      })
+    );
+  }
+
   for (const sticker of options.stickers) {
     ctx.save();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "#000000";
     const px = sticker.x * geometry.canvasWidth;
     const py = sticker.y * geometry.canvasHeight;
     ctx.translate(px, py);
     ctx.rotate((sticker.rotation * Math.PI) / 180);
     const size = Math.round(52 * sticker.scale);
-    ctx.font = `${size}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
     ctx.shadowColor = "rgba(15, 23, 42, 0.16)";
     ctx.shadowBlur = 8;
     ctx.shadowOffsetY = 3;
-    ctx.fillText(sticker.emoji, 0, 0);
+
+    const svgImg = sticker.svgDataUrl
+      ? stickerImgMap.get(sticker.svgDataUrl)
+      : undefined;
+
+    if (svgImg) {
+      const drawSize = Math.round(size * 1.18);
+      ctx.drawImage(svgImg, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
+    } else {
+      ctx.font = `${size}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(sticker.emoji, 0, 0);
+    }
     ctx.restore();
   }
 

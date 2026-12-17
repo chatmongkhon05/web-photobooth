@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f4f6fb;
+  --background: #f6f7fd;
   --foreground: #1e293b;
 }
 
@@ -18,16 +18,28 @@ body {
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
 }
 
-/* พื้นหลังโทนสว่างนุ่มสบายตา ไม่แสบตา */
+/* พื้นหลังโทนสตูดิโอพาสเทลนุ่มละมุน */
 .bg-calm-studio {
-  background-color: #f4f6fb;
+  background-color: #f6f7fd;
   background-image:
-    radial-gradient(at 15% 15%, rgba(99, 102, 241, 0.08) 0px, transparent 55%),
-    radial-gradient(at 85% 20%, rgba(59, 130, 246, 0.08) 0px, transparent 55%),
-    radial-gradient(at 50% 90%, rgba(129, 140, 248, 0.06) 0px, transparent 60%),
-    linear-gradient(to right, rgba(148, 163, 184, 0.08) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(148, 163, 184, 0.08) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+    radial-gradient(at 10% 10%, rgba(129, 140, 248, 0.14) 0px, transparent 50%),
+    radial-gradient(at 90% 14%, rgba(244, 114, 182, 0.12) 0px, transparent 48%),
+    radial-gradient(at 50% 92%, rgba(56, 189, 248, 0.11) 0px, transparent 55%),
+    radial-gradient(rgba(99, 102, 241, 0.12) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 28px 28px;
+}
+
+@keyframes float-gentle {
+  0%, 100% {
+    transform: translateY(0px) rotate(-1deg);
+  }
+  50% {
+    transform: translateY(-4px) rotate(1.5deg);
+  }
+}
+
+.animate-float-gentle {
+  animation: float-gentle 3.4s ease-in-out infinite;
 }
 
 .no-scrollbar::-webkit-scrollbar {
