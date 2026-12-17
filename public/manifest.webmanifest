@@ -1,11 +1,11 @@
 {
-  "name": "AtelierBooth — Digital Web Photobooth",
-  "short_name": "AtelierBooth",
+  "name": "Photo booth — Film & Self-Portrait Studio",
+  "short_name": "Photo booth",
   "description": "ถ่ายรูปสตริปแต่งฟิลเตอร์ เลือกลายกรอบ และสติกเกอร์ออนไลน์",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f4f6fb",
-  "theme_color": "#4f46e5",
+  "background_color": "#f4f5fc",
+  "theme_color": "#1e1b4b",
   "icons": [
     {
       "src": "/icon.svg",

@@ -25,7 +25,7 @@ export function HistoryDrawer({
 
   const downloadItem = (item: SavedStripItem) => {
     const link = document.createElement("a");
-    link.download = `atelierbooth-${item.id}.jpg`;
+    link.download = `photobooth-${item.id}.jpg`;
     link.href = item.dataUrl;
     link.click();
   };

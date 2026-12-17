@@ -361,7 +361,7 @@ export function StripEditor({
     const dataUrl = await renderFinalWithStickers(mime);
     if (!dataUrl) return;
     const link = document.createElement("a");
-    link.download = `atelierbooth-${activeLayout.id}-${Date.now()}.${
+    link.download = `photobooth-${activeLayout.id}-${Date.now()}.${
       format === "png" ? "png" : "jpg"
     }`;
     link.href = dataUrl;
@@ -378,7 +378,7 @@ export function StripEditor({
       activeLayout.id
     );
     const link = document.createElement("a");
-    link.download = `atelierbooth-print-4x6-${Date.now()}.png`;
+    link.download = `photobooth-print-4x6-${Date.now()}.png`;
     link.href = sheetUrl;
     link.click();
   };
@@ -410,7 +410,7 @@ export function StripEditor({
       );
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
-      link.download = `atelierbooth-live-${Date.now()}.${extension}`;
+      link.download = `photobooth-live-${Date.now()}.${extension}`;
       link.href = url;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
@@ -449,12 +449,12 @@ export function StripEditor({
     try {
       const res = await fetch(dataUrl);
       const blob = await res.blob();
-      const file = new File([blob], `atelierbooth-${Date.now()}.png`, {
+      const file = new File([blob], `photobooth-${Date.now()}.png`, {
         type: "image/png",
       });
       if (navigator.share && navigator.canShare?.({ files: [file] })) {
         await navigator.share({
-          title: "My AtelierBooth Strip",
+          title: "My Photo booth Strip",
           files: [file],
         });
         return;
@@ -1237,7 +1237,7 @@ export function StripEditor({
             maxLength={28}
             value={caption}
             onChange={(e) => onChangeCaption(e.target.value)}
-            placeholder="พิมพ์ข้อความ เช่น STUDIO ARCHIVE"
+            placeholder="พิมพ์ข้อความ เช่น Photo booth"
             className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-800 focus:outline-none focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/15"
           />
 

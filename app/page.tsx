@@ -6,11 +6,8 @@ import { ExposureSidebar } from "@/components/ExposureSidebar";
 import { HistoryDrawer } from "@/components/HistoryDrawer";
 import { Navbar } from "@/components/Navbar";
 import { StripEditor } from "@/components/StripEditor";
-import {
-  StudioHeroBanner,
-  type MascotMood,
-} from "@/components/StudioMascots";
 import { playCountdownTick, playShutterSound } from "@/lib/photobooth/audio";
+import { generateDemoPhotos } from "@/lib/photobooth/demoPhotos";
 import {
   CAPTION_FONTS,
   DEFAULT_ADJUSTMENTS,
@@ -74,7 +71,7 @@ export default function PhotoboothPage() {
   const [customBg, setCustomBg] = useState<CustomFrameOverride | null>(null);
   const [overlayId, setOverlayId] = useState<OverlayId>("none");
   const [customOverlayUrl, setCustomOverlayUrl] = useState<string | null>(null);
-  const [caption, setCaption] = useState<string>("STUDIO ARCHIVE");
+  const [caption, setCaption] = useState<string>("PHOTO BOOTH");
   const [selectedFont, setSelectedFont] = useState<FontOption>(
     CAPTION_FONTS[0]
   );
@@ -84,6 +81,7 @@ export default function PhotoboothPage() {
 
   const [historyItems, setHistoryItems] = useState<SavedStripItem[]>([]);
   const [historyOpen, setHistoryOpen] = useState<boolean>(false);
+  const [isLoadingDemo, setIsLoadingDemo] = useState<boolean>(false);
 
   // Load saved strip history asynchronously from IndexedDB
   useEffect(() => {
@@ -507,16 +505,20 @@ export default function PhotoboothPage() {
     setIsMirrored(nextFacing === "user");
   };
 
-  const mascotMood: MascotMood =
-    viewMode === "editor"
-      ? "editor"
-      : countdown !== null
-      ? "countdown"
-      : isCapturing
-      ? "capturing"
-      : retakeSlot !== null
-      ? "retake"
-      : "idle";
+  const handleLoadDemoPhotos = async () => {
+    if (isLoadingDemo || isCapturing) return;
+    setIsLoadingDemo(true);
+    try {
+      const demo = await generateDemoPhotos(activeLayout.shotCount, aspectMode);
+      setRetakeSlot(null);
+      setPhotos(demo);
+      setBurstFramesBySlot([]);
+      setCropOffsets([]);
+      setViewMode("editor");
+    } finally {
+      setIsLoadingDemo(false);
+    }
+  };
 
   return (
     <div className="min-h-dvh bg-calm-studio text-slate-800 flex flex-col">
@@ -536,15 +538,6 @@ export default function PhotoboothPage() {
       />
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 pt-3 pb-28 sm:py-6 lg:py-8 flex flex-col justify-start lg:justify-center">
-        <StudioHeroBanner
-          viewMode={viewMode}
-          mood={mascotMood}
-          countdown={countdown}
-          shotCount={activeLayout.shotCount}
-          filledCount={Math.min(photos.length, activeLayout.shotCount)}
-          retakeSlot={retakeSlot}
-        />
-
         {viewMode === "camera" ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
             <CameraViewfinder
@@ -591,6 +584,8 @@ export default function PhotoboothPage() {
                 }
               }}
               onTriggerUpload={() => fileInputRef.current?.click()}
+              onLoadDemoPhotos={handleLoadDemoPhotos}
+              isLoadingDemo={isLoadingDemo}
               fillLight={fillLight}
             />
 
@@ -612,6 +607,8 @@ export default function PhotoboothPage() {
                 setRetakeSlot(null);
                 setViewMode("editor");
               }}
+              onLoadDemoPhotos={handleLoadDemoPhotos}
+              isLoadingDemo={isLoadingDemo}
               fileInputRef={fileInputRef}
               onUploadChange={handleUploadPhotos}
             />

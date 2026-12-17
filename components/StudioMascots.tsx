@@ -2,6 +2,7 @@
 
 import React from "react";
 import { Sparkles } from "lucide-react";
+import type { LayoutId } from "@/lib/photobooth/presets";
 
 export type MascotMood = "idle" | "countdown" | "capturing" | "retake" | "editor";
 
@@ -223,6 +224,98 @@ export function KittyBadge({ className = "w-9 h-9" }: { className?: string }) {
         strokeWidth="2.3"
         strokeLinecap="round"
       />
+    </svg>
+  );
+}
+
+export function LayoutMiniDiagram({
+  layoutId,
+  active,
+}: {
+  layoutId: LayoutId;
+  active: boolean;
+}) {
+  const stroke = active ? "#ffffff" : "#64748b";
+  const fill = active ? "rgba(255,255,255,0.28)" : "rgba(148,163,184,0.25)";
+
+  if (layoutId === "polaroid") {
+    return (
+      <svg viewBox="0 0 18 22" className="w-3.5 h-4 shrink-0" aria-hidden="true">
+        <rect x="1.5" y="1.5" width="15" height="19" rx="2" fill="none" stroke={stroke} strokeWidth="1.5" />
+        <rect x="3.5" y="3.5" width="11" height="11" rx="1" fill={fill} stroke={stroke} strokeWidth="1" />
+      </svg>
+    );
+  }
+  if (layoutId === "grid-2x2") {
+    return (
+      <svg viewBox="0 0 18 22" className="w-3.5 h-4 shrink-0" aria-hidden="true">
+        <rect x="1.5" y="1.5" width="15" height="19" rx="2" fill="none" stroke={stroke} strokeWidth="1.5" />
+        <rect x="3.5" y="3.5" width="5" height="6" rx="0.8" fill={fill} />
+        <rect x="9.5" y="3.5" width="5" height="6" rx="0.8" fill={fill} />
+        <rect x="3.5" y="10.5" width="5" height="6" rx="0.8" fill={fill} />
+        <rect x="9.5" y="10.5" width="5" height="6" rx="0.8" fill={fill} />
+      </svg>
+    );
+  }
+  if (layoutId === "strip-4") {
+    return (
+      <svg viewBox="0 0 16 22" className="w-3.5 h-4 shrink-0" aria-hidden="true">
+        <rect x="2" y="1.5" width="12" height="19" rx="2" fill="none" stroke={stroke} strokeWidth="1.5" />
+        <rect x="4" y="3" width="8" height="3" rx="0.6" fill={fill} />
+        <rect x="4" y="6.8" width="8" height="3" rx="0.6" fill={fill} />
+        <rect x="4" y="10.6" width="8" height="3" rx="0.6" fill={fill} />
+        <rect x="4" y="14.4" width="8" height="3" rx="0.6" fill={fill} />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 16 22" className="w-3.5 h-4 shrink-0" aria-hidden="true">
+      <rect x="2" y="1.5" width="12" height="19" rx="2" fill="none" stroke={stroke} strokeWidth="1.5" />
+      <rect x="4" y="3.5" width="8" height="4" rx="0.7" fill={fill} />
+      <rect x="4" y="8.5" width="8" height="4" rx="0.7" fill={fill} />
+      <rect x="4" y="13.5" width="8" height="4" rx="0.7" fill={fill} />
+    </svg>
+  );
+}
+
+export function StudioWelcomeIllustration({
+  className = "w-36 h-28",
+}: {
+  className?: string;
+}) {
+  return (
+    <svg viewBox="0 0 220 150" className={className} aria-hidden="true">
+      {/* Decorative Polaroid Cards Behind */}
+      <g transform="translate(18, 22) rotate(-12)">
+        <rect width="58" height="72" rx="8" fill="#ffffff" stroke="#cbd5e1" strokeWidth="2.5" />
+        <rect x="6" y="7" width="46" height="44" rx="5" fill="#e0e7ff" />
+        <circle cx="29" cy="29" r="11" fill="#f472b6" opacity="0.75" />
+      </g>
+      <g transform="translate(144, 20) rotate(12)">
+        <rect width="58" height="72" rx="8" fill="#ffffff" stroke="#cbd5e1" strokeWidth="2.5" />
+        <rect x="6" y="7" width="46" height="44" rx="5" fill="#fef3c7" />
+        <polygon points="29,16 33,25 43,26 35,33 37,42 29,37 21,42 23,33 15,26 25,25" fill="#facc15" />
+      </g>
+
+      {/* Center Bunny & Bear Posing */}
+      <g transform="translate(68, 26)">
+        <ellipse cx="26" cy="20" rx="8" ry="18" transform="rotate(-10 26 20)" fill="#ffffff" stroke="#334155" strokeWidth="2.8" />
+        <ellipse cx="26" cy="21" rx="4" ry="11" transform="rotate(-10 26 21)" fill="#fda4af" />
+        <ellipse cx="56" cy="20" rx="8" ry="18" transform="rotate(10 56 20)" fill="#ffffff" stroke="#334155" strokeWidth="2.8" />
+        <ellipse cx="56" cy="21" rx="4" ry="11" transform="rotate(10 56 21)" fill="#fda4af" />
+        <path d="M12 108 C12 78 70 78 70 108 Z" fill="#818cf8" stroke="#312e81" strokeWidth="3" />
+        <ellipse cx="41" cy="56" rx="28" ry="24" fill="#ffffff" stroke="#334155" strokeWidth="3" />
+        <circle cx="31" cy="54" r="3" fill="#1e293b" />
+        <circle cx="51" cy="54" r="3" fill="#1e293b" />
+        <ellipse cx="23" cy="60" rx="4.5" ry="2.6" fill="#fda4af" />
+        <ellipse cx="59" cy="60" rx="4.5" ry="2.6" fill="#fda4af" />
+        <path d="M36 62 Q41 67 46 62" fill="none" stroke="#334155" strokeWidth="2.5" strokeLinecap="round" />
+      </g>
+
+      {/* Floating Sparkles */}
+      <path d="M108 12 L111 19 L118 22 L111 25 L108 32 L105 25 L98 22 L105 19 Z" fill="#facc15" />
+      <circle cx="50" cy="18" r="4" fill="#f472b6" />
+      <circle cx="174" cy="112" r="4.5" fill="#38bdf8" />
     </svg>
   );
 }

@@ -25,7 +25,7 @@ const caveat = Caveat({
 });
 
 export const metadata: Metadata = {
-  title: "AtelierBooth — Digital Web Photobooth",
+  title: "Photo booth — Film & Self-Portrait Studio",
   description: "ถ่ายรูปสตริปแต่งฟิลเตอร์ เลือกลายกรอบ และตกแต่งสติกเกอร์ออนไลน์",
   manifest: "/manifest.webmanifest",
 };

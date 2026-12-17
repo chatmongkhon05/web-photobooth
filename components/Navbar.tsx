@@ -28,37 +28,73 @@ export function Navbar({
   return (
     <nav className="sticky top-0 z-30 w-full bg-[#f4f6fb]/85 backdrop-blur-md border-b border-slate-200/60">
       <div className="max-w-6xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-3">
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-          <div className="relative w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-sky-500 text-white flex items-center justify-center shadow-md shadow-indigo-600/15 shrink-0">
+        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          <div className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 text-white flex items-center justify-center shadow-md shadow-slate-900/20 ring-1 ring-white/20 shrink-0">
+            {/* Classic Film Camera Logo */}
             <svg
               xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
+              viewBox="0 0 32 32"
               fill="none"
-              stroke="currentColor"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="w-4 h-4 sm:w-5 sm:h-5 animate-[spin_14s_linear_infinite]"
+              className="w-5.5 h-5.5 sm:w-6 sm:h-6"
+              aria-hidden="true"
             >
-              <circle cx="12" cy="12" r="10" />
-              <path d="m12 2 3 6-5 1" />
-              <path d="m22 12-6 3-1-5" />
-              <path d="m12 22-3-6 5-1" />
-              <path d="m2 12 6-3 1 5" />
+              {/* Top Film Rewind Dial & Shutter Button */}
+              <rect x="6" y="6.5" width="4.5" height="2.5" rx="0.8" fill="#cbd5e1" />
+              <rect x="13" y="6" width="6" height="3" rx="1" fill="#94a3b8" />
+              <rect x="22.5" y="7" width="3" height="2" rx="0.8" fill="#fbbf24" />
+              {/* Camera Body */}
+              <rect
+                x="4"
+                y="9"
+                width="24"
+                height="16.5"
+                rx="3.2"
+                fill="#1e293b"
+                stroke="#f8fafc"
+                strokeWidth="1.6"
+              />
+              {/* Silver Top Plate Accent */}
+              <path
+                d="M4.8 12.8H27.2"
+                stroke="#94a3b8"
+                strokeWidth="1.2"
+                opacity="0.7"
+              />
+              {/* Optical Viewfinder Window */}
+              <rect x="7" y="10.4" width="4" height="2" rx="0.6" fill="#e2e8f0" />
+              {/* Flash Indicator */}
+              <circle cx="24" cy="11.4" r="1.1" fill="#fbbf24" />
+              {/* Film Camera Lens */}
+              <circle
+                cx="16"
+                cy="18.2"
+                r="5"
+                fill="#0f172a"
+                stroke="#f8fafc"
+                strokeWidth="1.6"
+              />
+              <circle
+                cx="16"
+                cy="18.2"
+                r="2.4"
+                fill="#6366f1"
+                stroke="#c7d2fe"
+                strokeWidth="0.9"
+              />
+              <circle cx="14.9" cy="17.1" r="0.8" fill="#ffffff" />
             </svg>
-            <span className="absolute -top-0.5 -right-0.5 w-2 h-2 sm:w-2.5 sm:h-2.5 bg-sky-300 rounded-full border-2 border-indigo-600 animate-pulse" />
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-1">
-              <span className="font-extrabold tracking-tight text-slate-800 text-base sm:text-lg leading-none truncate">
-                Atelier
-                <span className="bg-gradient-to-r from-indigo-600 to-sky-500 bg-clip-text text-transparent">
-                  Booth
+              <span className="font-extrabold tracking-tight text-slate-900 text-base sm:text-lg leading-none truncate">
+                Photo{" "}
+                <span className="bg-gradient-to-r from-indigo-600 to-violet-600 bg-clip-text text-transparent">
+                  booth
                 </span>
               </span>
             </div>
-            <span className="hidden xs:block sm:block text-[9px] font-bold uppercase tracking-widest text-slate-400">
-              Digital Photo Studio
+            <span className="hidden xs:block sm:block text-[9px] font-bold uppercase tracking-[0.16em] text-slate-400 mt-0.5">
+              Film &amp; Self-Portrait
             </span>
           </div>
         </div>

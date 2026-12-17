@@ -327,7 +327,7 @@ function drawBuiltInOverlay(
     ctx.fillStyle = textColor;
     ctx.globalAlpha = 0.65;
     ctx.textAlign = "right";
-    ctx.fillText("ATELIER EDITION", w - 26, 31);
+    ctx.fillText("PHOTO BOOTH EDITION", w - 26, 31);
   } else if (overlayId === "washi-tape") {
     // Diagonal translucent masking tapes on the corners of each photo slot
     slots.forEach((slot, idx) => {
@@ -631,7 +631,7 @@ export async function renderPhotoboothStrip(
   ctx.stroke();
 
   const fontFamily = resolveCanvasFontFamily(options.font);
-  const rawCaption = options.caption.trim() || "STUDIO ARCHIVE";
+  const rawCaption = options.caption.trim() || "PHOTO BOOTH";
   const displayCaption = options.font.uppercase
     ? rawCaption.toUpperCase()
     : rawCaption;

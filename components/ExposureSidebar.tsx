@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   RefreshCw,
   RotateCcw,
+  Sparkles,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -32,9 +33,13 @@ interface ExposureSidebarProps {
   onSwapSlots: (indexA: number, indexB: number) => void;
   onClearAll: () => void;
   onFinishToEditor: () => void;
+  onLoadDemoPhotos: () => void;
+  isLoadingDemo: boolean;
   fileInputRef: React.RefObject<HTMLInputElement | null>;
   onUploadChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
 }
+
+const SLOT_POSE_HINTS = ["SMILE!", "WINK ;)", "PEACE ✌", "HEART ♡"];
 
 export function ExposureSidebar({
   activeLayout,
@@ -51,6 +56,8 @@ export function ExposureSidebar({
   onSwapSlots,
   onClearAll,
   onFinishToEditor,
+  onLoadDemoPhotos,
+  isLoadingDemo,
   fileInputRef,
   onUploadChange,
 }: ExposureSidebarProps) {
@@ -75,7 +82,7 @@ export function ExposureSidebar({
 
   return (
     <div className="lg:col-span-4 flex flex-col gap-4 lg:gap-5">
-      <div className="bg-[#fcfdfd] rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 shadow-lg shadow-slate-900/[0.04] border border-slate-200/80">
+      <div className="bg-white/95 rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 shadow-xl shadow-indigo-950/[0.05] border border-indigo-100/90">
         <div className="flex items-center justify-between mb-2.5 sm:mb-3.5">
           <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-500">
             <KittyBadge className="w-6 h-6" />
@@ -109,10 +116,14 @@ export function ExposureSidebar({
             return (
               <div
                 key={slot}
-                className={`group rounded-xl sm:rounded-2xl bg-slate-100/70 border overflow-hidden flex items-center justify-center relative transition ${
+                className={`group rounded-xl sm:rounded-2xl border overflow-hidden flex items-center justify-center relative transition ${
+                  photo
+                    ? "bg-slate-100 border-slate-200 shadow-xs"
+                    : "bg-gradient-to-br from-indigo-50/70 via-white to-pink-50/60 border-dashed border-indigo-200/80"
+                } ${
                   isTargetRetake
                     ? "border-amber-400 ring-2 ring-amber-300/60"
-                    : "border-dashed border-slate-200"
+                    : ""
                 } ${
                   targetCount === 4
                     ? aspectMode === "portrait"
@@ -163,9 +174,12 @@ export function ExposureSidebar({
                     )}
                   </>
                 ) : (
-                  <div className="flex flex-col items-center text-slate-400">
-                    <span className="text-xs font-bold">
-                      SHOT 0{slot + 1}
+                  <div className="flex flex-col items-center text-center px-1">
+                    <span className="text-[11px] font-extrabold text-indigo-400">
+                      0{slot + 1}
+                    </span>
+                    <span className="text-[10px] font-bold tracking-wide text-slate-400 mt-0.5">
+                      {SLOT_POSE_HINTS[slot % SLOT_POSE_HINTS.length]}
                     </span>
                     {isTargetRetake && (
                       <span className="text-[10px] text-amber-600 font-semibold mt-0.5">
@@ -181,12 +195,12 @@ export function ExposureSidebar({
       </div>
 
       {/* Desktop Action Card */}
-      <div className="hidden lg:flex bg-[#fcfdfd] rounded-3xl p-5 shadow-lg shadow-slate-900/[0.04] border border-slate-200/80 flex-col gap-3">
+      <div className="hidden lg:flex bg-white/95 rounded-3xl p-5 shadow-xl shadow-indigo-950/[0.05] border border-indigo-100/90 flex-col gap-3">
         <button
           type="button"
           onClick={onStartCapture}
           disabled={isCapturing || !hasCamera}
-          className="w-full flex items-center justify-center gap-3 bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-bold py-4 px-6 rounded-2xl shadow-md shadow-indigo-600/20 transition disabled:opacity-40"
+          className="w-full flex items-center justify-center gap-3 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white font-bold py-4 px-6 rounded-2xl shadow-[0_5px_0_#3730a3] active:translate-y-0.5 active:shadow-[0_2px_0_#3730a3] transition disabled:opacity-45 disabled:shadow-none"
         >
           <Camera className="w-5 h-5" />
           <span>{primaryCtaLabel}</span>
@@ -196,6 +210,20 @@ export function ExposureSidebar({
             </kbd>
           )}
         </button>
+
+        {!hasCamera && (
+          <button
+            type="button"
+            onClick={onLoadDemoPhotos}
+            disabled={isLoadingDemo}
+            className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-400 hover:to-rose-400 text-white font-bold py-3 px-5 rounded-2xl shadow-[0_4px_0_#be185d] active:translate-y-0.5 active:shadow-[0_2px_0_#be185d] transition text-xs disabled:opacity-50"
+          >
+            <Sparkles className="w-4 h-4" />
+            {isLoadingDemo
+              ? "กำลังเตรียมรูปการ์ตูน..."
+              : "ลองเล่นด้วยรูปการ์ตูนตัวอย่าง"}
+          </button>
+        )}
 
         {allFilled && !isCapturing && (
           <button

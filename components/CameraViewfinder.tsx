@@ -2,11 +2,11 @@
 
 import React from "react";
 import {
-  CameraOff,
   FlipHorizontal,
   Grid,
   LayoutGrid,
   Smartphone,
+  Sparkles,
   Timer,
   Upload,
   X,
@@ -19,6 +19,10 @@ import {
   type FilterOption,
   type LayoutOption,
 } from "@/lib/photobooth/presets";
+import {
+  LayoutMiniDiagram,
+  StudioWelcomeIllustration,
+} from "@/components/StudioMascots";
 
 interface CameraViewfinderProps {
   videoRef: React.RefObject<HTMLVideoElement | null>;
@@ -43,6 +47,8 @@ interface CameraViewfinderProps {
   retakeSlot: number | null;
   onCancelRetake: () => void;
   onTriggerUpload: () => void;
+  onLoadDemoPhotos: () => void;
+  isLoadingDemo: boolean;
   fillLight: boolean;
 }
 
@@ -69,17 +75,23 @@ export function CameraViewfinder({
   retakeSlot,
   onCancelRetake,
   onTriggerUpload,
+  onLoadDemoPhotos,
+  isLoadingDemo,
   fillLight,
 }: CameraViewfinderProps) {
   return (
     <div className="lg:col-span-8 flex flex-col">
       <div
-        className={`rounded-2xl sm:rounded-[2rem] p-3 sm:p-5 border transition-all duration-300 ${
+        className={`rounded-2xl sm:rounded-[2rem] overflow-hidden border transition-all duration-300 ${
           fillLight
             ? "bg-amber-50/95 border-amber-200 shadow-[0_0_60px_rgba(253,230,138,0.85)]"
-            : "bg-[#fcfdfd] border-slate-200/80 shadow-lg shadow-slate-900/[0.04]"
+            : "bg-white/95 border-indigo-100/90 shadow-xl shadow-indigo-950/[0.06]"
         }`}
       >
+        {/* Playful Kiosk Awning Accent Bar */}
+        <div className="h-2.5 w-full booth-awning opacity-85" />
+
+        <div className="p-3 sm:p-5">
         {/* Layout Selector */}
         <div className="flex items-center gap-1.5 sm:gap-2 pb-2.5 sm:pb-3 mb-2.5 sm:mb-3 border-b border-slate-100 overflow-x-auto no-scrollbar">
           <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-slate-400 shrink-0 pr-1">
@@ -96,10 +108,11 @@ export function CameraViewfinder({
                 onClick={() => onSelectLayout(layout)}
                 className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition ${
                   active
-                    ? "bg-indigo-600 text-white border-indigo-600 shadow-sm"
-                    : "bg-slate-50 text-slate-600 border-slate-200/80 hover:bg-white hover:border-indigo-300"
+                    ? "bg-gradient-to-r from-indigo-600 to-violet-600 text-white border-indigo-600 shadow-sm"
+                    : "bg-slate-50 text-slate-600 border-slate-200/80 hover:bg-indigo-50/50 hover:border-indigo-300"
                 } disabled:opacity-50`}
               >
+                <LayoutMiniDiagram layoutId={layout.id} active={active} />
                 <span>{layout.name}</span>
                 <span
                   className={`text-[10px] px-1.5 py-0.2 rounded-full ${
@@ -287,25 +300,40 @@ export function CameraViewfinder({
             )}
 
             {!hasCamera && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-6 bg-gradient-to-b from-slate-800 to-slate-900 text-slate-100">
-                <div className="w-14 h-14 rounded-2xl bg-indigo-500/15 border border-indigo-400/25 flex items-center justify-center mb-3">
-                  <CameraOff className="w-7 h-7 text-indigo-300" />
-                </div>
-                <h3 className="text-base font-bold">
-                  ไม่พบอุปกรณ์กล้องบนเบราว์เซอร์นี้
+              <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-4 sm:p-6 bg-gradient-to-br from-indigo-50 via-white to-pink-50 text-slate-800">
+                <StudioWelcomeIllustration className="w-28 h-22 sm:w-36 sm:h-28 animate-float-gentle mb-1" />
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold mb-1.5">
+                  ยังไม่ได้เปิดกล้อง หรือไม่มีกล้องบนเครื่องนี้
+                </span>
+                <h3 className="text-sm sm:text-base font-extrabold text-slate-800">
+                  อัปโหลดรูป หรือลองเล่นโหมดการ์ตูนได้เลย!
                 </h3>
-                <p className="text-xs text-slate-300/80 mt-1 max-w-sm leading-relaxed">
-                  เปิดลิงก์นี้บนมือถือเพื่อใช้งานกล้องจริง หรืออัปโหลดรูปจากเครื่อง
-                  (1–{activeLayout.shotCount} รูป) เพื่อแต่งกรอบได้ทันที
+                <p className="text-[11px] sm:text-xs text-slate-500 mt-1 max-w-xs leading-relaxed">
+                  เลือกภาพจากเครื่อง 1–{activeLayout.shotCount} รูป หรือกดลองแต่งกรอบด้วยรูปการ์ตูนตัวอย่างได้ทันที
                 </p>
-                <button
-                  type="button"
-                  onClick={onTriggerUpload}
-                  className="mt-4 inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-md transition"
-                >
-                  <Upload className="w-4 h-4" />
-                  เลือกรูปภาพจากเครื่อง (1 - {activeLayout.shotCount} รูป)
-                </button>
+
+                <div className="mt-3.5 flex flex-col gap-2 w-full max-w-[235px]">
+                  <button
+                    type="button"
+                    onClick={onTriggerUpload}
+                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-xs font-bold shadow-[0_4px_0_#3730a3] active:translate-y-0.5 active:shadow-[0_2px_0_#3730a3] transition"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    อัปโหลดรูปภาพ (1–{activeLayout.shotCount} รูป)
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={onLoadDemoPhotos}
+                    disabled={isLoadingDemo}
+                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-pink-50 hover:bg-pink-100 text-pink-700 border border-pink-200 text-xs font-bold transition disabled:opacity-50"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    {isLoadingDemo
+                      ? "กำลังเตรียมรูปการ์ตูน..."
+                      : "ลองเล่นด้วยรูปการ์ตูนตัวอย่าง"}
+                  </button>
+                </div>
               </div>
             )}
 
@@ -343,6 +371,7 @@ export function CameraViewfinder({
               );
             })}
           </div>
+        </div>
         </div>
       </div>
     </div>
